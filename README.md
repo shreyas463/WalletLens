@@ -1,173 +1,79 @@
 # WalletLens
-Communicates that the application helps users clearly see what is happening with their money.
 
-## Project Goal
+A personal finance web app that finds the recurring charges you forgot about, tells you what's leaving your account next, and learns when you get paid — a free alternative to Rocket Money, without the bill negotiation and upsells.
 
-Build a simple, free alternative to Rocket Money that gives users access to its most useful paid-style features without trying to create a full production-grade financial platform.
+## What it does
 
-The application does not need to improve on Rocket Money or include every feature. It only needs to provide the main functionality in a clean and usable way.
+**Subscription detection.** The core feature. WalletLens groups your transactions by merchant and looks at the *rhythm* of the charges — the gaps between them and how stable the amounts are — rather than matching against a list of known subscription companies. That means it catches your local gym and your landlord as readily as it catches Netflix. Detected charges are split into **subscriptions** (things you could cancel) and **bills** (rent, utilities, insurance), because "you're spending $2,449/month on subscriptions" is not a useful sentence when $1,800 of it is rent.
 
-## Core Features
+**Upcoming payments.** A 30-day forward calendar of every scheduled charge and deposit, projected through the whole window — a biweekly paycheck shows up twice, a weekly charge four times — plus a running "cash after 30 days" figure.
 
-### 1. User accounts
+**Payday detection.** The same recurrence engine, run over deposits instead of charges, to find your pay cadence and predict the next one.
 
-* Sign up and sign in
-* Secure password storage
-* Basic profile settings
-* Ability to disconnect accounts and delete user data
+**Spending insight.** Month-over-month spending vs. income, a category breakdown for the current month, and a searchable, filterable transaction list where you can correct any category (optionally applying the fix to every transaction from that merchant).
 
-### 2. Connect bank accounts and credit cards
+**Notifications.** Alerts for newly detected subscriptions, charges landing in the next five days, upcoming paydays, and unusual transactions — a charge more than 3× your typical spend at that merchant, judged against at least five prior visits.
 
-Use a service such as Plaid to let users connect:
+## Try it
 
-* Current accounts
-* Savings accounts
-* Credit cards
+```bash
+npm install
+createdb walletlens
+npm run dev
+```
 
-The application should use read-only access. It should not allow users to transfer money or make payments.
+Open http://localhost:3000 and click **Try the live demo** — it creates a sample account with two linked banks and nine months of history, no signup required.
 
-### 3. Account dashboard
+Requires Node 20+ and a local PostgreSQL server. The app creates its own schema on first run; no migration step. Set `DATABASE_URL` to point somewhere other than `postgresql://$USER@localhost:5432/walletlens`.
 
-Display:
+For anything but local development, set `AUTH_SECRET` to a long random string — it signs session tokens, and the built-in fallback is a known constant.
 
-* Connected accounts
-* Current balances
-* Credit-card balances
-* Recent transactions
-* Total money available
-* Total credit-card debt
+## Architecture
 
-### 4. Transaction tracking
+```
+app/
+  (app)/            authenticated pages — dashboard, transactions, subscriptions, upcoming, accounts
+  api/              REST routes: auth, connect, transactions, subscriptions, insights, notifications
+  page.tsx          landing page
+components/         UI primitives, charts, and the page-level client views
+lib/
+  recurrence.ts     the detection engine — merchant normalization, gap analysis, scoring
+  sync.ts           re-derives subscriptions, paydays, and alerts from raw transactions
+  insights.ts       aggregate queries: summary, monthly totals, category breakdown, forward calendar
+  mockbank.ts       sandbox data provider (stands in for Plaid)
+  connect.ts        links an institution: creates accounts + transactions, then syncs
+  db.ts             pool, schema, query helpers
+  auth.ts           bcrypt + JWT session cookies
+```
 
-Users should be able to:
+**Stack:** Next.js 16 (App Router), TypeScript, PostgreSQL via `pg`, Tailwind v4. Pages are server components that call `lib/` directly; mutations go through API routes and `router.refresh()`. No ORM and no charting library — the queries and the charts are both small enough that the dependencies cost more than they save.
 
-* View transactions from connected accounts
-* Search transactions
-* Filter by date, account or category
-* Categorise transactions
-* Correct incorrect categories
-* View monthly spending totals
+### How detection works
 
-### 5. Subscription detection
+`lib/recurrence.ts` is the heart of it:
 
-The application should detect repeating transactions and identify likely subscriptions, such as:
+1. **Normalize** merchant names — strip processor prefixes (`SQ *`, `TST*`), store numbers, embedded dates — so `SQ *JOES PIZZA #4821` and `JOES PIZZA` group together.
+2. **Group** by normalized name, collapsing same-day duplicates so a double swipe doesn't read as two billing periods.
+3. **Measure** the gaps between consecutive charges and take the median. If it falls inside a frequency window (weekly, biweekly, monthly, quarterly, yearly), it's a candidate.
+4. **Score** on three axes: how tightly the gaps cluster around the median, how stable the amounts are (utilities vary; a 30% typical swing is still recurring), and how many occurrences there are. Anything below 0.5 confidence is dropped.
+5. **Check it's still alive** — a "monthly" charge last seen eight months ago is a dead subscription, not an upcoming one.
 
-* Netflix
-* Spotify
-* Gym memberships
-* Cloud-storage services
-* Software subscriptions
-* Phone and internet bills
+Projection is calendar-aware: a charge on the 31st lands on the last day of a short month rather than spilling into the next one, matching what banks actually do.
 
-For each subscription, show:
+Detection is idempotent. Re-running it refreshes amounts and dates but never resurrects a subscription you ignored, and never converts a manually added one back to "detected."
 
-* Merchant name
-* Expected payment amount
-* Monthly or annual frequency
-* Previous payment date
-* Estimated next payment date
-* Estimated annual cost
+### On the bank connection
 
-Users should also be able to mark a transaction as a subscription manually.
+The spec this project started from called for Plaid. Plaid's sandbox still requires API keys and a network round-trip, so this build ships a local sandbox provider (`lib/mockbank.ts`) that generates the same *shape* of data Plaid returns — institution → accounts → transactions, using Plaid's sign convention where positive means money out.
 
-### 6. Upcoming payments
+The seam is `lib/connect.ts`. Swapping in the real thing means replacing the `generateTransactions` call with `/item/public_token/exchange` + `/transactions/sync`; nothing downstream — detection, insights, or UI — knows the difference.
 
-Create a simple list or calendar showing:
+## Deliberately out of scope
 
-* Upcoming subscriptions
-* Credit-card payments
-* Recurring bills
-* Expected payment dates
-* Estimated payment amounts
+Bill negotiation, credit scoring, and investment tracking, all for the same reason: they need real financial partnerships or licensing, and none of them makes the core "where is my money going" question any clearer.
 
-### 7. Payday detection
+## Notes for contributors
 
-The application should identify recurring income transactions, such as salary payments.
-
-Display:
-
-* Previous payday
-* Expected next payday
-* Typical payment amount
-* Number of days until the next payment
-
-Users should be able to correct the detected payday or enter it manually.
-
-### 8. Basic notifications
-
-Useful alerts could include:
-
-* New subscription detected
-* Subscription payment coming soon
-* Bill due soon
-* Expected payday approaching
-* Unusually large transaction
-* Subscription amount increased
-
-## Features to Skip
-
-To keep the project manageable, do not include:
-
-* Bill negotiation
-* Automatic subscription cancellation
-* Credit scores
-* Investment tracking
-* Money transfers
-* Loans
-* Insurance products
-* Financial advisers
-* Tax filing
-* Advanced artificial-intelligence features
-
-## Recommended Technology Stack
-
-### Mobile application
-
-* React Native
-* Expo
-* TypeScript
-
-### Backend
-
-* Spring Boot
-* Java
-* REST APIs
-
-### Database
-
-* PostgreSQL
-
-### Financial account connection
-
-* Plaid
-
-### Authentication
-
-* Spring Security
-* JSON Web Tokens
-* BCrypt password hashing
-
-### Deployment
-
-For a portfolio or demonstration version:
-
-* Docker
-* Railway, Render or AWS
-* GitHub Actions for basic deployment automation
-
-## Suggested Application Flow
-
-1. The user creates an account.
-2. The user connects a bank account or credit card through Plaid.
-3. The application imports accounts and transactions.
-4. The backend detects recurring expenses and recurring income.
-5. The dashboard displays balances, subscriptions, upcoming payments and the next expected payday.
-6. The user can correct categories and recurring-payment predictions.
-
-## Final Product Concept
-
-A free personal-finance application that connects to users’ bank accounts and credit cards, identifies subscriptions, displays upcoming bills and estimates their next payday.
-
-The main value proposition is:
-
-**See your accounts, subscriptions, upcoming payments and next payday in one place—for free.**
+- `npm run build` typechecks the whole project; there's no separate lint step.
+- Transaction amounts follow Plaid's convention: **positive is money out**. This trips everyone up once.
+- The chart colors come from a categorical palette validated for colorblind separation and contrast against both the light and dark surfaces. If you add a series, don't pick a hue by eye — the light and dark steps in `app/globals.css` are chosen as a set.
