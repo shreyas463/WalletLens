@@ -1,0 +1,297 @@
+@import "tailwindcss";
+
+/*
+ * WalletLens theme — mint (#A0EACF) to peach (#FED7B8).
+ *
+ * The two brand pastels are backgrounds, not ink: at ~88% lightness neither can
+ * carry text or a data mark. So they set the page gradient and the soft accents,
+ * while deepened steps of the same two hues do the work that needs contrast.
+ *
+ * Chart series come from a categorical palette led by those brand hues (mint,
+ * then peach) and validated for both surfaces: adjacent-pair CVD ΔE 9.2 light /
+ * 9.4 dark and normal-vision ΔE 19.6 light / 19.3 dark, both clear of the
+ * ≥8 / ≥15 floors. Slot order is identical in both modes so a category keeps
+ * its hue when the theme flips. Three light-mode slots sit under 3:1 against
+ * white, so every chart that uses them ships visible direct labels.
+ */
+:root {
+  color-scheme: light;
+
+  /* Brand pastels — the gradient and soft fills only. */
+  --brand-mint: #a0eacf;
+  --brand-peach: #fed7b8;
+
+  --surface-0: #f4faf7;      /* page base, under the gradient */
+  --surface-1: #ffffff;      /* card */
+  --surface-2: #eef6f2;      /* inset / hover */
+  --border: #dcebe4;
+  --border-strong: #bcd6ca;
+
+  --text-primary: #10201b;
+  --text-secondary: #4a5b55;
+  --text-muted: #77877f;
+
+  --accent: #0b7d5e;         /* 5.11:1 with white — deepened mint */
+  --accent-hover: #096b50;
+  --accent-soft: #dcf3e9;
+  --accent-ink: #0a6b51;     /* accent as text on a light surface, 6.49:1 */
+  --on-accent: #ffffff;
+
+  --positive: #0b7d5e;
+  --positive-soft: #dcf3e9;
+  --negative: #c4442e;       /* 4.98:1 — a red warmed toward the peach */
+  --negative-soft: #fdeae5;
+  --on-negative: #ffffff;    /* ink for text sitting ON --negative */
+  --warning: #9a6212;        /* 5.08:1 — deepened peach */
+  --warning-soft: #fdeeda;
+
+  --series-1: #1baf7a;       /* mint    */
+  --series-2: #eb6834;       /* peach   */
+  --series-3: #2a78d6;       /* blue    */
+  --series-4: #e34948;       /* red     */
+  --series-5: #4a3aa7;       /* violet  */
+  --series-6: #eda100;       /* yellow  */
+  --series-7: #e87ba4;       /* magenta */
+  --series-8: #008300;       /* green   */
+
+  --grid: #e4f0ea;
+  /* Layered rather than a single blur: a hairline ring to define the edge, a
+     tight shadow for contact, and a wide soft one for depth. One big blur reads
+     as a drop shadow; three stacked read as a raised surface. */
+  --shadow: 0 0 0 1px rgb(16 32 27 / 0.035), 0 1px 2px rgb(16 32 27 / 0.04),
+    0 4px 12px -2px rgb(16 32 27 / 0.05), 0 16px 32px -14px rgb(16 32 27 / 0.10);
+
+  /* The signature background, at two intensities. Full strength is the hero
+     moment on marketing and auth screens. The app runs the muted one: behind a
+     dense dashboard the saturated version fights the data for attention, and
+     white cards need a quieter backdrop to read as raised. */
+  --page-gradient: linear-gradient(145deg, #a0eacf 0%, #cbeed6 38%, #f3e5cd 68%, #fed7b8 100%);
+  --app-gradient: linear-gradient(145deg, #dcf4ea 0%, #e9f5ec 40%, #faf1e4 72%, #fdeddd 100%);
+}
+
+/* Dark values are declared under both scopes: the media query follows the OS,
+   the data-theme scope follows the in-app toggle and must win either way. */
+/*
+ * Dark mode is not an inversion of light mode — it is its own design.
+ *
+ * A saturated mint-to-peach wash that reads as fresh on white turns muddy on
+ * black, so dark mode drops the linear gradient entirely. Instead the surfaces
+ * go near-neutral (a whisper of green, nothing more) and the brand returns as
+ * two soft radial glows: mint from the top-left, peach from the bottom-right,
+ * both at low alpha over a flat near-black. That reads as deliberate lighting
+ * rather than a tinted background, and it lets the accent mint stay vivid
+ * because nothing else is competing for saturation.
+ */
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+
+    --brand-mint: #7fd8b8;
+    --brand-peach: #e8bd9a;
+
+    --surface-0: #0a0c0b;      /* page */
+    --surface-1: #141817;      /* card — genuinely lighter, so cards read raised */
+    --surface-2: #1d2220;      /* inset / hover */
+    --border: #242a28;
+    --border-strong: #343c39;
+
+    --text-primary: #f3f6f4;   /* 16.5:1 on card */
+    --text-secondary: #9faaa5; /* 7.5:1  */
+    --text-muted: #6f7a75;     /* 4.0:1  */
+
+    --accent: #3dd9a0;
+    --accent-hover: #5ce4b1;
+    --accent-soft: #10261f;
+    --accent-ink: #3dd9a0;
+    --on-accent: #052018;      /* 9.5:1 — dark ink on vivid mint */
+
+    --positive: #3dd9a0;
+    --positive-soft: #10261f;
+    --negative: #ff8b76;
+    --negative-soft: #2b1815;
+    --on-negative: #2e0d07;    /* white on this coral is 2.3:1; this is 7.8:1 */
+    --warning: #eba53f;
+    --warning-soft: #2b2110;
+
+    --series-1: #199e70;
+    --series-2: #d95926;
+    --series-3: #3987e5;
+    --series-4: #e66767;
+    --series-5: #9085e9;
+    --series-6: #c98500;
+    --series-7: #d55181;
+    --series-8: #008300;
+
+    --grid: #1f2523;
+    /* Dark UI needs a light top edge more than a drop shadow — a shadow on
+       near-black is invisible, an inset highlight is what conveys elevation. */
+    --shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.5),
+      0 12px 32px -16px rgb(0 0 0 / 0.8);
+
+    --page-gradient:
+      radial-gradient(80rem 50rem at 8% -8%, rgb(61 217 160 / 0.13), transparent 60%),
+      radial-gradient(70rem 45rem at 96% 104%, rgb(255 179 130 / 0.10), transparent 62%),
+      linear-gradient(#0a0c0b, #0a0c0b);
+    --app-gradient:
+      radial-gradient(70rem 44rem at 4% -10%, rgb(61 217 160 / 0.07), transparent 58%),
+      radial-gradient(60rem 40rem at 98% 102%, rgb(255 179 130 / 0.05), transparent 60%),
+      linear-gradient(#0a0c0b, #0a0c0b);
+  }
+}
+
+/* Same dark design under the explicit toggle — see the note above. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --brand-mint: #7fd8b8;
+  --brand-peach: #e8bd9a;
+
+  --surface-0: #0a0c0b;
+  --surface-1: #141817;
+  --surface-2: #1d2220;
+  --border: #242a28;
+  --border-strong: #343c39;
+
+  --text-primary: #f3f6f4;
+  --text-secondary: #9faaa5;
+  --text-muted: #6f7a75;
+
+  --accent: #3dd9a0;
+  --accent-hover: #5ce4b1;
+  --accent-soft: #10261f;
+  --accent-ink: #3dd9a0;
+  --on-accent: #052018;
+
+  --positive: #3dd9a0;
+  --positive-soft: #10261f;
+  --negative: #ff8b76;
+  --negative-soft: #2b1815;
+  --on-negative: #2e0d07;
+  --warning: #eba53f;
+  --warning-soft: #2b2110;
+
+  --series-1: #199e70;
+  --series-2: #d95926;
+  --series-3: #3987e5;
+  --series-4: #e66767;
+  --series-5: #9085e9;
+  --series-6: #c98500;
+  --series-7: #d55181;
+  --series-8: #008300;
+
+  --grid: #1f2523;
+  --shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.5),
+    0 12px 32px -16px rgb(0 0 0 / 0.8);
+
+  --page-gradient:
+    radial-gradient(80rem 50rem at 8% -8%, rgb(61 217 160 / 0.13), transparent 60%),
+    radial-gradient(70rem 45rem at 96% 104%, rgb(255 179 130 / 0.10), transparent 62%),
+    linear-gradient(#0a0c0b, #0a0c0b);
+  --app-gradient:
+    radial-gradient(70rem 44rem at 4% -10%, rgb(61 217 160 / 0.07), transparent 58%),
+    radial-gradient(60rem 40rem at 98% 102%, rgb(255 179 130 / 0.05), transparent 60%),
+    linear-gradient(#0a0c0b, #0a0c0b);
+}
+
+@theme inline {
+  --color-surface-0: var(--surface-0);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text-primary);
+  --color-ink-2: var(--text-secondary);
+  --color-ink-3: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-positive: var(--positive);
+  --color-positive-soft: var(--positive-soft);
+  --color-negative: var(--negative);
+  --color-negative-soft: var(--negative-soft);
+  --color-on-negative: var(--on-negative);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+* {
+  border-color: var(--border);
+}
+
+body {
+  background: var(--surface-0);
+  color: var(--text-primary);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The brand gradient. `fixed` keeps it anchored so a long page scrolls content
+   over a still background rather than dragging the gradient along with it. */
+.page-gradient {
+  background-image: var(--page-gradient);
+  background-attachment: fixed;
+  background-size: cover;
+}
+
+.app-gradient {
+  background-image: var(--app-gradient);
+  background-attachment: fixed;
+  background-size: cover;
+}
+
+/* Tabular figures keep money columns from jittering as values change. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* Large figures need negative tracking to stop looking loose; the default
+   spacing is tuned for body text, not for 26px+ numerals. */
+.figure {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+.figure-lg {
+  letter-spacing: -0.03em;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.scrollbar-slim::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scrollbar-slim::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+.scrollbar-slim::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@keyframes wl-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+.rise {
+  animation: wl-rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise { animation: none; }
+  * { transition-duration: 0.01ms !important; }
+}
