@@ -1,0 +1,171 @@
+import { Pool, types } from "pg";
+
+// pg returns NUMERIC as string to preserve precision. Every numeric column here
+// is money under ~1e9, well inside float64's exact-integer-cents range.
+types.setTypeParser(types.builtins.NUMERIC, (v) => parseFloat(v));
+types.setTypeParser(types.builtins.DATE, (v) => v);
+
+const globalForDb = globalThis as unknown as {
+  pool?: Pool;
+  schemaReady?: Promise<void>;
+  schemaHash?: string;
+};
+
+export const pool =
+  globalForDb.pool ??
+  new Pool({
+    connectionString:
+      process.env.DATABASE_URL ??
+      `postgresql://${process.env.USER ?? "postgres"}@localhost:5432/walletlens`,
+    max: 10,
+  });
+
+if (process.env.NODE_ENV !== "production") globalForDb.pool = pool;
+
+export async function query<T = any>(text: string, params?: unknown[]): Promise<T[]> {
+  await ready();
+  const res = await pool.query(text, params);
+  return res.rows as T[];
+}
+
+export async function queryOne<T = any>(text: string, params?: unknown[]): Promise<T | null> {
+  const rows = await query<T>(text, params);
+  return rows[0] ?? null;
+}
+
+export async function transaction<T>(fn: (c: import("pg").PoolClient) => Promise<T>): Promise<T> {
+  await ready();
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const out = await fn(client);
+    await client.query("COMMIT");
+    return out;
+  } catch (e) {
+    await client.query("ROLLBACK");
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS users (
+  id            BIGSERIAL PRIMARY KEY,
+  email         TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  name          TEXT NOT NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS items (
+  id               BIGSERIAL PRIMARY KEY,
+  user_id          BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  institution_id   TEXT NOT NULL,
+  institution_name TEXT NOT NULL,
+  logo_color       TEXT NOT NULL DEFAULT '#2a78d6',
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS items_user_idx ON items(user_id);
+-- Enforces "one link per institution per user" in the database. The application
+-- check in lib/connect.ts cannot do it alone: under READ COMMITTED neither of
+-- two concurrent connects sees the other's uncommitted INSERT, so both would
+-- pass the guard and the user would get the bank twice with doubled history.
+CREATE UNIQUE INDEX IF NOT EXISTS items_user_inst_uniq ON items(user_id, institution_id);
+
+CREATE TABLE IF NOT EXISTS accounts (
+  id                BIGSERIAL PRIMARY KEY,
+  user_id           BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  item_id           BIGINT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  name              TEXT NOT NULL,
+  type              TEXT NOT NULL,          -- depository | credit
+  subtype           TEXT NOT NULL,          -- checking | savings | credit card
+  mask              TEXT NOT NULL,
+  current_balance   NUMERIC(14,2) NOT NULL DEFAULT 0,
+  available_balance NUMERIC(14,2),
+  credit_limit      NUMERIC(14,2),
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS accounts_user_idx ON accounts(user_id);
+
+-- amount convention follows Plaid: positive = money out of the account
+-- (spending), negative = money in (income, refunds, transfers received).
+CREATE TABLE IF NOT EXISTS transactions (
+  id            BIGSERIAL PRIMARY KEY,
+  user_id       BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  account_id    BIGINT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  date          DATE NOT NULL,
+  name          TEXT NOT NULL,
+  merchant_name TEXT,
+  amount        NUMERIC(14,2) NOT NULL,
+  category      TEXT NOT NULL,
+  user_category TEXT,
+  pending       BOOLEAN NOT NULL DEFAULT false,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS tx_user_date_idx ON transactions(user_id, date DESC);
+CREATE INDEX IF NOT EXISTS tx_account_idx ON transactions(account_id);
+CREATE INDEX IF NOT EXISTS tx_merchant_idx ON transactions(user_id, merchant_name);
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+  id            BIGSERIAL PRIMARY KEY,
+  user_id       BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  account_id    BIGINT REFERENCES accounts(id) ON DELETE SET NULL,
+  merchant_name TEXT NOT NULL,
+  amount        NUMERIC(14,2) NOT NULL,
+  frequency     TEXT NOT NULL,              -- weekly | biweekly | monthly | quarterly | yearly
+  category      TEXT NOT NULL DEFAULT 'Subscriptions',
+  last_date     DATE NOT NULL,
+  next_date     DATE NOT NULL,
+  occurrences   INT NOT NULL DEFAULT 0,
+  confidence    NUMERIC(4,3) NOT NULL DEFAULT 0,
+  source        TEXT NOT NULL DEFAULT 'detected',   -- detected | manual
+  status        TEXT NOT NULL DEFAULT 'active',     -- active | ignored | cancelled
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (user_id, merchant_name)
+);
+CREATE INDEX IF NOT EXISTS subs_user_idx ON subscriptions(user_id, status);
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'subscription';
+
+CREATE TABLE IF NOT EXISTS paydays (
+  id          BIGSERIAL PRIMARY KEY,
+  user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  source      TEXT NOT NULL,
+  amount      NUMERIC(14,2) NOT NULL,
+  frequency   TEXT NOT NULL,
+  last_date   DATE NOT NULL,
+  next_date   DATE NOT NULL,
+  occurrences INT NOT NULL DEFAULT 0,
+  confidence  NUMERIC(4,3) NOT NULL DEFAULT 0,
+  status      TEXT NOT NULL DEFAULT 'active',
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (user_id, source)
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id         BIGSERIAL PRIMARY KEY,
+  user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type       TEXT NOT NULL,   -- new_subscription | upcoming_payment | unusual_transaction | payday
+  title      TEXT NOT NULL,
+  body       TEXT NOT NULL,
+  ref_key    TEXT NOT NULL,   -- dedupe key so re-syncing doesn't duplicate alerts
+  read       BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (user_id, ref_key)
+);
+CREATE INDEX IF NOT EXISTS notif_user_idx ON notifications(user_id, read, created_at DESC);
+`;
+
+/**
+ * Applies the schema once per process. The cached promise is keyed on the
+ * schema text so that editing SCHEMA during `next dev` re-runs it — otherwise
+ * the memo on globalThis survives the module reload and new columns never land.
+ */
+function ready() {
+  const hash = String(SCHEMA.length) + ":" + SCHEMA.slice(-120);
+  if (!globalForDb.schemaReady || globalForDb.schemaHash !== hash) {
+    globalForDb.schemaHash = hash;
+    globalForDb.schemaReady = pool.query(SCHEMA).then(() => undefined);
+  }
+  return globalForDb.schemaReady;
+}
