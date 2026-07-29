@@ -2,7 +2,11 @@ import { describe, it, expect } from "vitest";
 import { encrypt, decrypt } from "@/lib/crypto";
 
 describe("token encryption", () => {
-  const token = "access-sandbox-8ab976e6-64bc-4b38-98f7-731e7a349970";
+  // Deliberately NOT shaped like a real Plaid token. Secret scanners match the
+  // `access-<env>-<uuid>` format, so a realistic-looking fixture gets reported
+  // as a leaked credential on every push — a false positive that trains people
+  // to ignore the alerts that matter.
+  const token = "test-fixture-not-a-real-credential-0123456789";
 
   it("round-trips a Plaid access token", () => {
     expect(decrypt(encrypt(token))).toBe(token);
@@ -20,7 +24,7 @@ describe("token encryption", () => {
   it("never stores the plaintext inside the payload", () => {
     const payload = encrypt(token);
     expect(payload).not.toContain(token);
-    expect(payload).not.toContain("access-sandbox");
+    expect(payload).not.toContain("not-a-real-credential");
   });
 
   it("is versioned and structured as v1:iv:tag:ciphertext", () => {
