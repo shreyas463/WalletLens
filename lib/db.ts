@@ -120,11 +120,21 @@ CREATE TABLE IF NOT EXISTS items (
   created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS items_user_idx ON items(user_id);
--- Enforces "one link per institution per user" in the database. The application
--- check in lib/connect.ts cannot do it alone: under READ COMMITTED neither of
--- two concurrent connects sees the other's uncommitted INSERT, so both would
--- pass the guard and the user would get the bank twice with doubled history.
-CREATE UNIQUE INDEX IF NOT EXISTS items_user_inst_uniq ON items(user_id, institution_id);
+
+-- Plaid linkage. access_token is encrypted at rest (lib/crypto.ts) because it is
+-- a long-lived bearer credential for someone's real bank. cursor is the
+-- /transactions/sync position, so each sync fetches only what changed.
+ALTER TABLE items ADD COLUMN IF NOT EXISTS plaid_item_id  TEXT;
+ALTER TABLE items ADD COLUMN IF NOT EXISTS access_token   TEXT;
+ALTER TABLE items ADD COLUMN IF NOT EXISTS cursor         TEXT;
+ALTER TABLE items ADD COLUMN IF NOT EXISTS last_synced_at TIMESTAMPTZ;
+
+-- One row per Plaid Item is the correct uniqueness rule. The old constraint was
+-- on (user_id, institution_id), which wrongly blocked a second, legitimately
+-- different login at the same bank — a joint account alongside a personal one.
+DROP INDEX IF EXISTS items_user_inst_uniq;
+CREATE UNIQUE INDEX IF NOT EXISTS items_plaid_item_uniq
+  ON items(plaid_item_id) WHERE plaid_item_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS accounts (
   id                BIGSERIAL PRIMARY KEY,
@@ -143,6 +153,10 @@ CREATE INDEX IF NOT EXISTS accounts_user_idx ON accounts(user_id);
 
 -- amount convention follows Plaid: positive = money out of the account
 -- (spending), negative = money in (income, refunds, transfers received).
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS plaid_account_id TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS accounts_plaid_uniq
+  ON accounts(plaid_account_id) WHERE plaid_account_id IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS transactions (
   id            BIGSERIAL PRIMARY KEY,
   user_id       BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -159,6 +173,13 @@ CREATE TABLE IF NOT EXISTS transactions (
 CREATE INDEX IF NOT EXISTS tx_user_date_idx ON transactions(user_id, date DESC);
 CREATE INDEX IF NOT EXISTS tx_account_idx ON transactions(account_id);
 CREATE INDEX IF NOT EXISTS tx_merchant_idx ON transactions(user_id, merchant_name);
+
+-- Plaid's transaction_id is the identity /transactions/sync uses for its
+-- added / modified / removed arrays. Unique, so a replayed page of updates
+-- upserts rather than duplicating.
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS plaid_transaction_id TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS tx_plaid_uniq
+  ON transactions(plaid_transaction_id) WHERE plaid_transaction_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS subscriptions (
   id            BIGSERIAL PRIMARY KEY,
