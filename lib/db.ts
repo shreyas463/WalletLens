@@ -15,12 +15,24 @@ const connectionString =
   process.env.DATABASE_URL ??
   `postgresql://${process.env.USER ?? "postgres"}@localhost:5432/walletlens`;
 
-// Managed Postgres (Neon, Supabase, Vercel Postgres) requires TLS; a local
-// socket does not offer it. Detecting from the URL keeps `npm run dev` working
-// without config while still connecting securely in production.
-const needsSsl =
-  /\bsslmode=require\b/.test(connectionString) ||
-  (!/localhost|127\.0\.0\.1/.test(connectionString) && process.env.NODE_ENV === "production");
+/**
+ * TLS policy.
+ *
+ * When the connection string carries an `sslmode`, pg parses it and we leave it
+ * alone — the provider's own copy-paste string is the authority.
+ *
+ * Otherwise a remote production database gets TLS with full certificate
+ * verification. Verification is deliberately NOT disabled: this connection
+ * carries balances and transaction history, and `rejectUnauthorized: false`
+ * accepts any certificate, which is exactly what a machine-in-the-middle
+ * presents. Neon, Supabase and Vercel Postgres all serve certificates from
+ * public CAs, so strict verification just works. A provider using a self-signed
+ * certificate needs its CA supplied via PGSSLROOTCERT rather than turning
+ * verification off.
+ */
+const urlDeclaresSsl = /\bsslmode=/.test(connectionString);
+const isRemote = !/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(connectionString);
+const needsSsl = !urlDeclaresSsl && isRemote && process.env.NODE_ENV === "production";
 
 export const pool =
   globalForDb.pool ??
@@ -33,7 +45,7 @@ export const pool =
     max: process.env.NODE_ENV === "production" ? 3 : 10,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 10_000,
-    ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+    ...(needsSsl ? { ssl: { rejectUnauthorized: true } } : {}),
   });
 
 // A pool error on an idle client is emitted on the pool itself; with no
