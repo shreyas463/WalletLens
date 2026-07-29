@@ -1,10 +1,9 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getSessionUser } from "@/lib/auth";
-import { DemoButton } from "@/components/demo-button";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { ProductPreview } from "@/components/product-preview";
-import { IconWallet, IconRepeat, IconCalendar, IconTrend, IconBank } from "@/components/icons";
+import { ScreenGallery } from "@/components/screen-gallery";
+import { IconRepeat, IconCalendar, IconTrend, IconBank } from "@/components/icons";
 
 const FEATURES = [
   {
@@ -49,12 +48,7 @@ export default async function Home() {
     <div className="page-gradient min-h-screen">
       <header className="sticky top-0 z-40 border-b border-transparent backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <span className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--on-accent)]">
-              <IconWallet size={18} />
-            </span>
-            <span className="text-[15px] font-semibold tracking-tight">WalletLens</span>
-          </span>
+          <span className="text-[16px] font-semibold tracking-[-0.02em]">WalletLens</span>
           <div className="flex items-center gap-2">
             <ThemeToggle />
             <Link
@@ -93,28 +87,23 @@ export default async function Home() {
               tells you what&apos;s leaving your account next, and learns when you get paid.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <DemoButton />
               <Link
                 href="/register"
-                className="rounded-lg border bg-[var(--surface-1)]/70 px-5 py-3 text-sm font-medium backdrop-blur-md transition-colors hover:bg-[var(--surface-1)]"
+                className="rounded-lg bg-[var(--accent)] px-5 py-3 text-sm font-medium text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-hover)]"
               >
                 Create an account
               </Link>
+              <a
+                href="https://github.com/shreyas463/WalletLens"
+                className="rounded-lg border bg-[var(--surface-1)]/70 px-5 py-3 text-sm font-medium backdrop-blur-md transition-colors hover:bg-[var(--surface-1)]"
+              >
+                View the source
+              </a>
             </div>
-            <p className="mt-4 text-[12px] text-[var(--text-muted)]">
-              The demo loads a sample account with nine months of history. No signup, no real bank.
-            </p>
           </div>
 
-          <div className="relative mt-14 sm:mt-16">
-            {/* Soft halo behind the frame so it reads as lit rather than pasted on. */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-x-8 -top-6 bottom-8 rounded-[2rem] bg-[var(--accent)] opacity-[0.07] blur-3xl"
-            />
-            <div className="relative">
-              <ProductPreview />
-            </div>
+          <div className="mt-14 sm:mt-16">
+            <ScreenGallery />
           </div>
         </section>
 
@@ -166,36 +155,11 @@ export default async function Home() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-6 py-16 sm:py-24">
-          <div className="rounded-3xl border bg-[var(--surface-1)]/70 px-6 py-14 text-center shadow-[var(--shadow)] backdrop-blur-md sm:px-12">
-            <h2 className="mx-auto max-w-2xl text-2xl font-semibold tracking-[-0.02em] sm:text-4xl">
-              Find the charges you stopped noticing
-            </h2>
-            <p className="mx-auto mt-4 max-w-lg text-[14px] leading-relaxed text-[var(--text-secondary)] sm:text-[15px]">
-              Try it on sample data first. The demo is a full account with nine months of history
-              and takes one click.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <DemoButton />
-              <Link
-                href="/register"
-                className="rounded-lg border bg-[var(--surface-1)] px-5 py-3 text-sm font-medium transition-colors hover:bg-[var(--surface-2)]"
-              >
-                Create an account
-              </Link>
-            </div>
-          </div>
-        </section>
       </main>
 
       <footer className="border-t">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 py-8 sm:flex-row">
-          <span className="flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--accent)] text-[var(--on-accent)]">
-              <IconWallet size={13} />
-            </span>
-            WalletLens
-          </span>
+          <span className="text-[13px] font-medium text-[var(--text-secondary)]">WalletLens</span>
           <p className="flex items-center gap-1.5 text-[12px] text-[var(--text-muted)]">
             <IconBank size={13} />
             Sample data only — no real bank connection.
