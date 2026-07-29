@@ -7,7 +7,7 @@ import { cx, Button, Badge } from "./ui";
 import { ThemeToggle } from "./theme-toggle";
 import {
   IconHome, IconList, IconRepeat, IconCalendar, IconBank,
-  IconBell, IconLogout, IconRefresh, IconWallet, IconCheck,
+  IconBell, IconLogout, IconRefresh, IconCheck,
 } from "./icons";
 import { formatDayFull } from "@/lib/format";
 
@@ -65,11 +65,8 @@ export function Shell({
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <Link href="/dashboard" className="flex items-center gap-2.5 px-5 py-5">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--on-accent)]">
-          <IconWallet size={18} />
-        </span>
-        <span className="text-[15px] font-semibold tracking-tight">WalletLens</span>
+      <Link href="/dashboard" className="flex items-center px-5 py-5">
+        <span className="text-[16px] font-semibold tracking-[-0.02em]">WalletLens</span>
       </Link>
 
       <nav className="flex-1 space-y-0.5 px-3">
