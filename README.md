@@ -26,7 +26,35 @@ Open http://localhost:3000 and click **Try the live demo** — it creates a samp
 
 Requires Node 20+ and a local PostgreSQL server. The app creates its own schema on first run; no migration step. Set `DATABASE_URL` to point somewhere other than `postgresql://$USER@localhost:5432/walletlens`.
 
-For anything but local development, set `AUTH_SECRET` to a long random string — it signs session tokens, and the built-in fallback is a known constant.
+For anything but local development, set `AUTH_SECRET` to a long random string — it signs session tokens, and the built-in fallback is a known constant. See `.env.example` for every variable.
+
+## Deploying
+
+WalletLens needs a Node server and a Postgres database: sixteen API routes, server-rendered pages that query the database directly, and session cookies set server-side. **Static hosts such as GitHub Pages cannot run it** — they serve files, not code, so a static export would produce a shell with every feature dead.
+
+Vercel hosts it natively on the free tier.
+
+1. **Create a database.** [Neon](https://neon.tech) and [Supabase](https://supabase.com) both have free tiers. Copy the **pooled** connection string — Neon's `-pooler` host, or Supabase's port 6543. Serverless runs many short-lived instances, and a direct connection per instance exhausts the connection limit.
+2. **Import the repo** at [vercel.com/new](https://vercel.com/new). Next.js is detected automatically; no build configuration needed.
+3. **Set environment variables** in the Vercel project settings:
+
+   | Variable | Value |
+   |---|---|
+   | `DATABASE_URL` | the pooled connection string from step 1 |
+   | `AUTH_SECRET` | `openssl rand -base64 32` |
+   | `NEXT_PUBLIC_GOATCOUNTER_CODE` | optional, see below |
+
+4. **Deploy.** The schema is created on the first request — there is no migration step.
+
+`AUTH_SECRET` is not optional in production: the app refuses to start without it, because the development fallback is a constant published in this repository and anyone could use it to mint a session for any account.
+
+### Analytics
+
+Page views are tracked with [GoatCounter](https://www.goatcounter.com), which sets no cookies and stores no personal data — so the app needs no consent banner, which matters for a page that is otherwise about someone's bank balances.
+
+Register a site, then set `NEXT_PUBLIC_GOATCOUNTER_CODE` to the subdomain part only (for `walletlens.goatcounter.com`, use `walletlens`). Leave it unset and no script is loaded at all.
+
+Client-side navigation is counted explicitly in `components/analytics.tsx`: the script's own onload counter fires once per document, and an App Router route change never reloads the document, so every page after the first would otherwise go uncounted.
 
 ## Architecture
 
