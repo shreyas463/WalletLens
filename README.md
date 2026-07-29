@@ -33,10 +33,11 @@ flowchart TB
         recurrence["recurrence.ts<br/>detection engine"]
         sync["sync.ts<br/>re-derives insights"]
         insights["insights.ts<br/>aggregates · forecast"]
-        connect["connect.ts<br/>links an institution"]
+        connect["connect.ts<br/>Plaid link · sync"]
+        crypto["crypto.ts<br/>encrypts access tokens"]
     end
 
-    bank["mockbank.ts<br/>sandbox provider<br/>swap for Plaid here"]
+    bank["Plaid<br/>Link · transactions/sync"]
     db[("PostgreSQL")]
 
     views -->|"fetch"| api
@@ -46,6 +47,7 @@ flowchart TB
     api --> insights
     api --> connect
     connect --> bank
+    connect --> crypto
     connect --> sync
     sync --> recurrence
     insights --> db
@@ -62,10 +64,11 @@ flowchart TB
 ```bash
 npm install
 createdb walletlens
+cp .env.example .env.local   # add your Plaid keys
 npm run dev
 ```
 
-Open http://localhost:3000, create an account, and connect a sandbox institution for nine months of generated history. To skip signup: `curl -X POST localhost:3000/api/demo`.
+Open http://localhost:3000, create an account, and click **Connect a bank**. With `PLAID_ENV=sandbox` you can log in to any institution with `user_good` / `pass_good` and get realistic test data — no real credentials involved.
 
 Needs Node 20+ and PostgreSQL. The schema is created on first run — no migration step.
 
@@ -80,10 +83,30 @@ Needs a Node server and a Postgres database, so static hosts like GitHub Pages c
 
 1. Create a database ([Neon](https://neon.tech) free tier) and copy the **pooled** connection string — Neon's `-pooler` host. Serverless runs many short-lived instances, and a direct connection per instance exhausts the connection limit.
 2. Import the repo at [vercel.com/new](https://vercel.com/new).
-3. Set `DATABASE_URL` to that string and `AUTH_SECRET` to `openssl rand -base64 32`.
+3. Set the environment variables (all in `.env.example`):
+
+   | Variable | |
+   |---|---|
+   | `DATABASE_URL` | the pooled connection string |
+   | `AUTH_SECRET` | `openssl rand -base64 32` |
+   | `ENCRYPTION_KEY` | `openssl rand -base64 32` |
+   | `PLAID_CLIENT_ID` / `PLAID_SECRET` | from [dashboard.plaid.com](https://dashboard.plaid.com) |
+   | `PLAID_ENV` | `sandbox` or `production` |
+
 4. Redeploy — variables never apply to existing deployments.
 
-`AUTH_SECRET` is not optional in production: the app refuses to start without it, because the development fallback is a constant published in this repository and anyone could use it to forge a session for any account.
+`AUTH_SECRET` and `ENCRYPTION_KEY` are not optional in production and the app refuses to start without them. The auth fallback is a constant published in this repository, so anyone could use it to forge a session; the encryption key protects stored Plaid access tokens, which grant ongoing read access to real bank accounts.
+
+## Connecting real banks
+
+Bank data comes from [Plaid](https://plaid.com). The user authenticates inside Plaid Link, so their bank credentials never reach this server — it only ever receives an access token, which is encrypted at rest with AES-256-GCM before being stored.
+
+- **`PLAID_ENV=sandbox`** — Plaid's test institutions, free and unlimited. Log in with `user_good` / `pass_good`.
+- **`PLAID_ENV=production`** — real banks. Billed per API call; Plaid grants a limited number of live calls for testing before you enable billing. There is no free production tier.
+
+Transactions are pulled with `/transactions/sync`, which is cursor-based: each sync fetches only what changed. The cursor is committed in the same database transaction as the rows it describes, so a crash re-fetches that page rather than silently skipping it. Unlinking a bank calls `/item/remove`, so the stored token stops working rather than remaining live.
+
+Data refreshes when you link an account and whenever you press **Re-scan**. Plaid webhooks would make that automatic and are the natural next addition.
 
 ## How detection works
 
@@ -97,4 +120,4 @@ Needs a Node server and a Postgres database, so static hosts like GitHub Pages c
 
 Projection is calendar-aware: a charge on the 31st lands on the last day of a short month rather than spilling over, matching what banks do. Detection is idempotent — re-running refreshes amounts and dates but never resurrects a subscription you ignored, and marks charges that stopped as cancelled instead of billing them forever.
 
-The bank connection is a local sandbox (`lib/mockbank.ts`) generating the same *shape* Plaid returns, using Plaid's convention where **positive means money out**. The seam is `lib/connect.ts`: swapping in the real thing means replacing `generateTransactions` with `/item/public_token/exchange` + `/transactions/sync`.
+Amounts follow Plaid's convention, where **positive means money out**. This trips everyone up once.
