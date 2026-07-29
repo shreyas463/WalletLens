@@ -11,14 +11,34 @@ const globalForDb = globalThis as unknown as {
   schemaHash?: string;
 };
 
+const connectionString =
+  process.env.DATABASE_URL ??
+  `postgresql://${process.env.USER ?? "postgres"}@localhost:5432/walletlens`;
+
+// Managed Postgres (Neon, Supabase, Vercel Postgres) requires TLS; a local
+// socket does not offer it. Detecting from the URL keeps `npm run dev` working
+// without config while still connecting securely in production.
+const needsSsl =
+  /\bsslmode=require\b/.test(connectionString) ||
+  (!/localhost|127\.0\.0\.1/.test(connectionString) && process.env.NODE_ENV === "production");
+
 export const pool =
   globalForDb.pool ??
   new Pool({
-    connectionString:
-      process.env.DATABASE_URL ??
-      `postgresql://${process.env.USER ?? "postgres"}@localhost:5432/walletlens`,
-    max: 10,
+    connectionString,
+    // Serverless runs many short-lived instances, each with its own pool, so a
+    // generous per-instance max multiplies into connection exhaustion. Keep it
+    // small in production and point DATABASE_URL at a pooled endpoint (Neon's
+    // `-pooler` host, Supabase's port 6543).
+    max: process.env.NODE_ENV === "production" ? 3 : 10,
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 10_000,
+    ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
   });
+
+// A pool error on an idle client is emitted on the pool itself; with no
+// listener, Node treats it as an unhandled 'error' event and kills the process.
+pool.on("error", (err) => console.error("[db] idle client error", err));
 
 if (process.env.NODE_ENV !== "production") globalForDb.pool = pool;
 
@@ -157,15 +177,44 @@ CREATE INDEX IF NOT EXISTS notif_user_idx ON notifications(user_id, read, create
 `;
 
 /**
- * Applies the schema once per process. The cached promise is keyed on the
- * schema text so that editing SCHEMA during `next dev` re-runs it — otherwise
- * the memo on globalThis survives the module reload and new columns never land.
+ * Applies the schema once per process.
+ *
+ * The cached promise is keyed on the schema text so editing SCHEMA during
+ * `next dev` re-runs it — otherwise the memo on globalThis survives the module
+ * reload and new columns never land.
+ *
+ * The DDL runs under a session-level advisory lock because serverless cold
+ * starts arrive in parallel: `CREATE INDEX IF NOT EXISTS` issued concurrently
+ * by several instances can deadlock against each other, and the first request
+ * after a deploy is exactly when that happens. The lock serializes them; every
+ * statement is idempotent, so the losers are no-ops.
  */
+const SCHEMA_LOCK_KEY = 8_147_326_401;
+
 function ready() {
   const hash = String(SCHEMA.length) + ":" + SCHEMA.slice(-120);
   if (!globalForDb.schemaReady || globalForDb.schemaHash !== hash) {
     globalForDb.schemaHash = hash;
-    globalForDb.schemaReady = pool.query(SCHEMA).then(() => undefined);
+    globalForDb.schemaReady = applySchema().catch((e) => {
+      // Let the next request retry rather than caching a failure forever.
+      globalForDb.schemaReady = undefined;
+      globalForDb.schemaHash = undefined;
+      throw e;
+    });
   }
   return globalForDb.schemaReady;
+}
+
+async function applySchema() {
+  const client = await pool.connect();
+  try {
+    await client.query("SELECT pg_advisory_lock($1)", [SCHEMA_LOCK_KEY]);
+    try {
+      await client.query(SCHEMA);
+    } finally {
+      await client.query("SELECT pg_advisory_unlock($1)", [SCHEMA_LOCK_KEY]);
+    }
+  } finally {
+    client.release();
+  }
 }
