@@ -24,7 +24,14 @@ const NAV = [
 /** Window chrome + sidebar. Every screen shares it so only the content changes. */
 function Frame({ active, children }: { active: string; children: React.ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--surface-1)] shadow-2xl sm:rounded-2xl">
+    // h-full + flex column: the gallery stretches every panel to the tallest
+    // screen, so without this a shorter frame kept its natural height and left
+    // a band of bare page below it. Now every frame fills its panel exactly.
+    //
+    // w-full is load-bearing too — the panel is a flex row, so without it the
+    // frame sizes to its content and screens with narrower content (Accounts)
+    // render as a narrower window than the rest.
+    <div className="flex h-full w-full flex-col overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--surface-1)] shadow-2xl sm:rounded-2xl">
       <div className="flex items-center gap-2 border-b bg-[var(--surface-2)] px-3 py-2.5 sm:px-4">
         <span className="flex gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full bg-[var(--border-strong)]" />
@@ -36,7 +43,7 @@ function Frame({ active, children }: { active: string; children: React.ReactNode
         </span>
       </div>
 
-      <div className="flex">
+      <div className="flex min-h-0 flex-1">
         <aside className="hidden w-40 shrink-0 border-r bg-[var(--surface-1)] p-3 sm:block">
           <div className="mb-4 flex items-center px-1 py-1">
             <span className="text-[11px] font-semibold tracking-[-0.02em]">WalletLens</span>
@@ -58,9 +65,10 @@ function Frame({ active, children }: { active: string; children: React.ReactNode
           </div>
         </aside>
 
-        {/* A shared minimum height keeps the gallery from jumping between
-            screens of different natural length. */}
-        <div className="min-h-[19rem] min-w-0 flex-1 space-y-3 p-3 sm:min-h-[21rem] sm:p-4">
+        {/* A flex column, so each screen can mark its main block `flex-1` and
+            absorb the leftover height. Without that the shorter screens ended
+            in a band of blank card. */}
+        <div className="flex min-h-[19rem] min-w-0 flex-1 flex-col gap-3 p-3 sm:min-h-[21rem] sm:p-4">
           {children}
         </div>
       </div>
@@ -96,14 +104,25 @@ function Tile({
   );
 }
 
-function Panel({ title, right, children }: { title: string; right?: React.ReactNode; children: React.ReactNode }) {
+function Panel({
+  title,
+  right,
+  fill,
+  children,
+}: {
+  title: string;
+  right?: React.ReactNode;
+  /** Stretch to the available height and let the body take the slack. */
+  fill?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="rounded-lg border bg-[var(--surface-1)] p-3">
+    <div className={`rounded-lg border bg-[var(--surface-1)] p-3 ${fill ? "flex h-full flex-col" : ""}`}>
       <div className="mb-2.5 flex items-center justify-between">
         <p className="text-[10px] font-semibold sm:text-[11px]">{title}</p>
         {right}
       </div>
-      {children}
+      {fill ? <div className="flex min-h-0 flex-1 flex-col">{children}</div> : children}
     </div>
   );
 }
@@ -152,9 +171,10 @@ export function DashboardScreen() {
         <Tile label="Net worth" value="$15,629" sub="$16,749 saved · $2,974 owed" />
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-[1.55fr_1fr]">
+      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[1.55fr_1fr]">
         <Panel
           title="Spending and income"
+          fill
           right={
             <span className="flex items-center gap-2.5">
               <Legend color="var(--series-2)" label="Spent" />
@@ -165,7 +185,7 @@ export function DashboardScreen() {
           {/* items-stretch, not items-end: with items-end the columns shrink to
               content height and the bars' percentage heights have no definite
               container to resolve against, so every bar collapses. */}
-          <div className="flex h-24 items-stretch gap-2 sm:h-28">
+          <div className="flex min-h-[6rem] flex-1 items-stretch gap-2">
             {MONTHS.map((m) => (
               <div key={m.label} className="flex h-full flex-1 flex-col items-center gap-1.5">
                 <div className="flex min-h-0 w-full flex-1 items-end justify-center gap-[4px]">
@@ -180,8 +200,10 @@ export function DashboardScreen() {
           </div>
         </Panel>
 
-        <Panel title="Where it went">
-          <div className="space-y-2">
+        <Panel title="Where it went" fill>
+          {/* justify-between spreads the rows over whatever height is left, so
+              the panel reads as filled rather than top-weighted. */}
+          <div className="flex flex-1 flex-col justify-between gap-2">
             {CATEGORIES.map((c) => (
               <div key={c.name}>
                 <div className="flex items-baseline justify-between text-[8px] sm:text-[9px]">
@@ -228,7 +250,6 @@ const DAYS = [
     total: "−$28",
     rows: [
       { m: "Netflix", i: "N", c: "var(--series-7)", cat: "Subscriptions", amt: "−$22.99", acct: "Rewards Card ••6165" },
-      { m: "Duane Reade", i: "DR", c: "var(--series-2)", cat: "Groceries", amt: "−$5.40", acct: "Everyday ••8774" },
     ],
   },
 ];
@@ -255,7 +276,7 @@ export function TransactionsScreen() {
         </p>
       </div>
 
-      <div className="overflow-hidden rounded-lg border bg-[var(--surface-1)]">
+      <div className="min-h-0 flex-1 overflow-hidden rounded-lg border bg-[var(--surface-1)]">
         {DAYS.map((d) => (
           <section key={d.date}>
             <header className="flex items-baseline justify-between border-y bg-[var(--surface-2)]/60 px-3 py-1.5">
@@ -323,8 +344,8 @@ export function SubscriptionsScreen() {
         <Tile label="Total recurring" value="$2,449/mo" sub="14 active" />
       </div>
 
-      <div className="overflow-hidden rounded-lg border bg-[var(--surface-1)]">
-        <div className="divide-y">
+      <div className="min-h-0 flex-1 overflow-hidden rounded-lg border bg-[var(--surface-1)]">
+        <div className="flex h-full flex-col justify-around divide-y">
           {SUBS.map((s) => (
             <div key={s.m} className="flex items-center gap-2 px-3 py-2">
               <Avatar initials={s.i} color={s.c} />
@@ -365,8 +386,8 @@ export function UpcomingScreen() {
         <Tile label="Cash after 30 days" value="$4,412" sub="From $1,855 today" />
       </div>
 
-      <Panel title="Next 30 days">
-        <div className="space-y-1.5">
+      <Panel title="Next 30 days" fill>
+        <div className="flex flex-1 flex-col justify-around gap-1.5">
           {UPCOMING.map((u) => (
             <div key={u.d + u.m} className="flex items-center gap-2">
               <span className="w-10 shrink-0 text-[8px] text-[var(--text-muted)] sm:text-[9px]">
@@ -415,12 +436,15 @@ export function AccountsScreen() {
       </div>
 
       {ACCOUNTS.map((a) => (
-        <div key={a.bank} className="overflow-hidden rounded-lg border bg-[var(--surface-1)]">
+        <div
+          key={a.bank}
+          className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-[var(--surface-1)]"
+        >
           <div className="flex items-center gap-2 border-b bg-[var(--surface-2)]/50 px-3 py-2">
             <Avatar initials={a.i} color={a.c} />
             <span className="text-[9px] font-semibold sm:text-[10px]">{a.bank}</span>
           </div>
-          <div className="divide-y">
+          <div className="flex flex-1 flex-col justify-around divide-y">
             {a.rows.map((r) => (
               <div key={r.n} className="flex items-center justify-between px-3 py-2">
                 <div className="min-w-0">
