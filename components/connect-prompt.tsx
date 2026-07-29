@@ -1,14 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { ConnectBank } from "./connect-bank";
-import { Button } from "./ui";
+import { ConnectButton } from "./connect-bank";
 import { IconBank, IconRepeat, IconCalendar, IconTrend } from "./icons";
 
 /** First-run state: nothing to show until an account is linked. */
 export function ConnectPrompt() {
-  const [open, setOpen] = React.useState(false);
-
   return (
     <div className="mx-auto max-w-2xl py-12 text-center">
       <span className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
@@ -16,14 +13,13 @@ export function ConnectPrompt() {
       </span>
       <h2 className="text-xl font-semibold tracking-tight">Connect your first account</h2>
       <p className="mx-auto mt-2 max-w-md text-[14px] leading-relaxed text-[var(--text-secondary)]">
-        WalletLens needs transaction history before it can find anything. Linking one
-        account takes a second and pulls in the last nine months.
+        WalletLens needs transaction history before it can find anything. You&apos;ll sign in
+        to your bank through Plaid — your credentials never touch this app — and it pulls
+        in up to two years of history, depending on what your bank shares.
       </p>
 
-      <div className="mt-6">
-        <Button variant="primary" onClick={() => setOpen(true)}>
-          Connect an account
-        </Button>
+      <div className="mt-6 flex justify-center">
+        <ConnectButton />
       </div>
 
       <div className="mt-10 grid gap-3 text-left sm:grid-cols-3">
@@ -40,7 +36,6 @@ export function ConnectPrompt() {
         ))}
       </div>
 
-      <ConnectBank open={open} onClose={() => setOpen(false)} />
     </div>
   );
 }
