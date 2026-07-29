@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Card, CardHeader, Button, Badge, Avatar, Modal, cx } from "./ui";
-import { ConnectBank } from "./connect-bank";
+import { ConnectButton } from "./connect-bank";
 import { IconPlus, IconBank } from "./icons";
 import { money } from "@/lib/format";
 
@@ -24,9 +24,7 @@ export type Account = {
 
 export function AccountsView({ accounts }: { accounts: Account[] }) {
   const router = useRouter();
-  const params = useSearchParams();
   // /accounts?connect=1 lands here straight from signup.
-  const [connectOpen, setConnectOpen] = React.useState(params.get("connect") === "1");
   const [removing, setRemoving] = React.useState<{ itemId: number; name: string } | null>(null);
   const [busy, setBusy] = React.useState(false);
 
@@ -144,23 +142,19 @@ export function AccountsView({ accounts }: { accounts: Account[] }) {
       ))}
 
       <Card>
-        <button
-          onClick={() => setConnectOpen(true)}
-          className="flex w-full items-center gap-3 px-5 py-5 text-left transition-colors hover:bg-[var(--surface-2)]/60"
-        >
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
+        <div className="flex items-center gap-3 px-5 py-5">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
             <IconPlus size={19} />
           </span>
-          <span>
-            <span className="block text-[14px] font-medium">Connect another account</span>
+          <span className="flex-1">
+            <span className="block text-[14px] font-medium">Connect another bank</span>
             <span className="block text-[12px] text-[var(--text-muted)]">
               More history means better subscription detection
             </span>
           </span>
-        </button>
+          <ConnectButton variant="secondary" label="Connect" />
+        </div>
       </Card>
-
-      <ConnectBank open={connectOpen} onClose={() => setConnectOpen(false)} />
 
       <Modal
         open={removing !== null}
