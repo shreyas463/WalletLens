@@ -78,7 +78,9 @@ export function ScreenGallery() {
               return (
                 <div
                   key={s.id}
-                  className="w-full shrink-0"
+                  // flex so the frame inside stretches to the panel's height —
+                  // every panel is already the height of the tallest screen.
+                  className="flex w-full shrink-0"
                   aria-hidden={hidden}
                   // `inert` keeps focus and assistive tech out of off-screen
                   // panels; React 19 accepts it as a real boolean attribute.
