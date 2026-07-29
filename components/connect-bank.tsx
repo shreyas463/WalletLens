@@ -2,125 +2,114 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Modal, Button, Avatar, Spinner, cx } from "./ui";
-import { IconCheck } from "./icons";
-
-type Institution = { id: string; name: string; color: string; linked: boolean };
+import { usePlaidLink } from "react-plaid-link";
+import { Button, Spinner } from "./ui";
 
 /**
- * Institution picker. Stands in for Plaid Link — same job (choose a bank, hand
- * back a linked item), so the surrounding flow won't change when Plaid is
- * wired in.
+ * Bank linking via Plaid Link.
+ *
+ * The user authenticates with their bank inside Plaid's own iframe — their
+ * credentials never reach this server. Link hands back a short-lived
+ * public_token, which the server exchanges for a long-lived access token and
+ * stores encrypted.
+ *
+ * The link token is fetched only when the user actually clicks, rather than on
+ * mount: it expires in a few hours, and minting one per page view would burn
+ * paid API calls for people who never link anything.
  */
-export function ConnectBank({
-  open,
-  onClose,
-  onConnected,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onConnected?: () => void;
-}) {
-  const router = useRouter();
-  const [institutions, setInstitutions] = React.useState<Institution[] | null>(null);
-  const [busy, setBusy] = React.useState<string | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (!open) return;
-    setError(null);
-    fetch("/api/institutions")
-      .then((r) => r.json())
-      .then((d) => setInstitutions(d.institutions ?? []))
-      .catch(() => setError("Could not load the bank list"));
-  }, [open]);
-
-  async function connect(id: string) {
-    setBusy(id);
-    setError(null);
-    try {
-      const res = await fetch("/api/connect", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ institutionId: id }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Could not connect that bank");
-      onConnected?.();
-      onClose();
-      router.refresh();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not connect that bank");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  return (
-    <Modal open={open} onClose={onClose} title="Connect an account">
-      <p className="mb-4 text-[13px] leading-relaxed text-[var(--text-secondary)]">
-        Pick an institution to link. This build uses a sandbox provider that generates
-        nine months of realistic history — no real bank credentials are involved.
-      </p>
-
-      {error ? (
-        <p role="alert" className="mb-3 rounded-lg bg-[var(--negative-soft)] px-3 py-2 text-[13px] text-[var(--negative)]">
-          {error}
-        </p>
-      ) : null}
-
-      {institutions === null ? (
-        <div className="flex items-center justify-center py-10 text-[var(--text-muted)]">
-          <Spinner />
-        </div>
-      ) : (
-        <div className="space-y-1.5">
-          {institutions.map((inst) => (
-            <button
-              key={inst.id}
-              onClick={() => !inst.linked && connect(inst.id)}
-              disabled={inst.linked || busy !== null}
-              className={cx(
-                "flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors",
-                inst.linked
-                  ? "cursor-default opacity-60"
-                  : "hover:bg-[var(--surface-2)] disabled:opacity-50",
-              )}
-            >
-              <Avatar name={inst.name} color={inst.color} size={38} />
-              <span className="flex-1 text-[14px] font-medium">{inst.name}</span>
-              {busy === inst.id ? (
-                <Spinner className="text-[var(--text-muted)]" />
-              ) : inst.linked ? (
-                <span className="flex items-center gap-1 text-[12px] font-medium text-[var(--positive)]">
-                  <IconCheck size={14} /> Connected
-                </span>
-              ) : (
-                <span className="text-[12px] font-medium text-[var(--accent)]">Connect</span>
-              )}
-            </button>
-          ))}
-        </div>
-      )}
-    </Modal>
-  );
-}
-
-/** Button + modal pair, for pages that just need "add an account". */
 export function ConnectButton({
   variant = "primary",
-  label = "Connect an account",
+  label = "Connect a bank",
 }: {
   variant?: "primary" | "secondary";
   label?: string;
 }) {
-  const [open, setOpen] = React.useState(false);
+  const router = useRouter();
+  const [linkToken, setLinkToken] = React.useState<string | null>(null);
+  const [status, setStatus] = React.useState<"idle" | "preparing" | "importing">("idle");
+  const [error, setError] = React.useState<string | null>(null);
+
+  // Link types public_token as nullable; treat a missing one as a failed link
+  // rather than posting "null" to the exchange endpoint.
+  const onSuccess = React.useCallback(
+    async (publicToken: string | null) => {
+      if (!publicToken) {
+        setError("Bank connection did not complete");
+        setStatus("idle");
+        setLinkToken(null);
+        return;
+      }
+      setStatus("importing");
+      setError(null);
+      try {
+        const res = await fetch("/api/plaid/exchange", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ public_token: publicToken }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? "Could not import that account");
+        router.refresh();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Could not import that account");
+      } finally {
+        setStatus("idle");
+        setLinkToken(null);
+      }
+    },
+    [router],
+  );
+
+  const { open, ready } = usePlaidLink({
+    token: linkToken,
+    onSuccess,
+    onExit: (err) => {
+      // A user closing Link deliberately is not an error worth showing.
+      if (err) setError(err.display_message ?? err.error_message ?? "Bank connection cancelled");
+      setStatus("idle");
+      setLinkToken(null);
+    },
+  });
+
+  // Link can only be opened once its token has loaded, so opening is deferred
+  // to this effect rather than being called straight after the fetch.
+  React.useEffect(() => {
+    if (linkToken && ready && status === "preparing") open();
+  }, [linkToken, ready, status, open]);
+
+  async function start() {
+    setStatus("preparing");
+    setError(null);
+    try {
+      const res = await fetch("/api/plaid/link-token", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Could not start the bank connection");
+      setLinkToken(data.link_token);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not start the bank connection");
+      setStatus("idle");
+    }
+  }
+
+  const busy = status !== "idle";
+
   return (
-    <>
-      <Button variant={variant} onClick={() => setOpen(true)}>
-        {label}
+    <div className="inline-flex flex-col items-start gap-2">
+      <Button variant={variant} onClick={start} disabled={busy}>
+        {busy ? (
+          <>
+            <Spinner />
+            {status === "importing" ? "Importing history…" : "Opening…"}
+          </>
+        ) : (
+          label
+        )}
       </Button>
-      <ConnectBank open={open} onClose={() => setOpen(false)} />
-    </>
+      {error ? (
+        <p role="alert" className="max-w-xs text-[12px] leading-relaxed text-[var(--negative)]">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }
