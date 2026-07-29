@@ -73,7 +73,7 @@ Open http://localhost:3000, create an account, and click **Connect a bank**. Wit
 Needs Node 20+ and PostgreSQL. The schema is created on first run — no migration step.
 
 ```bash
-npm test        # 180 tests
+npm test        # 188 tests
 npm run build   # also typechecks
 ```
 
