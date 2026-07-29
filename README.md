@@ -1,3 +1,6 @@
+*WIP*
+
+
 # WalletLens
 
 **The goal:** rebuild what Rocket Money does — subscription detection, upcoming payments, spending insight — as a completely free, open-source app. No subscription fee, no upsells, no cut of your savings.
