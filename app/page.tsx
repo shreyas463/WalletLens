@@ -27,7 +27,7 @@ const STEPS = [
   {
     n: "01",
     title: "Connect an account",
-    body: "Link a bank or card. WalletLens pulls the last nine months of history so detection has something to work with immediately.",
+    body: "Sign in to your bank through Plaid — your credentials never touch this app. WalletLens pulls your history so detection has something to work with immediately.",
   },
   {
     n: "02",
