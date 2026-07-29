@@ -22,7 +22,15 @@ createdb walletlens
 npm run dev
 ```
 
-Open http://localhost:3000 and click **Try the live demo** — it creates a sample account with two linked banks and nine months of history, no signup required.
+Open http://localhost:3000, create an account, and connect one of the sandbox institutions — you get nine months of generated history to explore.
+
+To skip signup, seed the shared demo account directly:
+
+```bash
+curl -X POST localhost:3000/api/demo
+```
+
+That creates a sample account with two linked banks and nine months of history. It resets its own data on each call.
 
 Requires Node 20+ and a local PostgreSQL server. The app creates its own schema on first run; no migration step. Set `DATABASE_URL` to point somewhere other than `postgresql://$USER@localhost:5432/walletlens`.
 
