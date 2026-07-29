@@ -51,7 +51,6 @@ flowchart TB
     connect --> db
 ```
 
-Pages are server components that call `lib/` directly; mutations go through API routes and `router.refresh()`. No ORM and no charting library — the queries and charts are small enough that the dependencies cost more than they save.
 
 **Stack:** Next.js 16 (App Router), TypeScript, PostgreSQL via `pg`, Tailwind v4.
 
