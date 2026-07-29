@@ -1,16 +1,16 @@
 # WalletLens
 
-Finds the recurring charges you forgot about, tells you what's leaving your account next, and learns when you get paid. A free alternative to Rocket Money, without the bill negotiation and upsells.
+**The goal:** rebuild what Rocket Money does — subscription detection, upcoming payments, spending insight — as a completely free, open-source app. No subscription fee, no upsells, no cut of your savings.
 
 **Live:** [wallet-lens-woad.vercel.app](https://wallet-lens-woad.vercel.app)
 
 ## What it does
 
-- **Subscription detection** — groups transactions by merchant and reads the *rhythm* of the charges rather than matching a list of known companies, so it catches your gym and your landlord as readily as Netflix. Detected charges split into subscriptions (cancellable) and bills (rent, utilities), because "$2,449/month on subscriptions" isn't useful when $1,800 of it is rent.
-- **Upcoming payments** — a 30-day forward calendar, projected through the whole window, plus a running "cash after 30 days".
+- **Subscription detection** — groups transactions by merchant and reads the *rhythm* of the charges rather than matching a list of known companies, so it catches your gym and your landlord as readily as Netflix. Splits them into subscriptions you could cancel and bills you can't.
+- **Upcoming payments** — a 30-day forward calendar of every charge and deposit, plus a running "cash after 30 days".
 - **Payday detection** — the same engine run over deposits, to predict your next paycheck.
 - **Spending insight** — month-over-month totals, category breakdown, and a searchable transaction list where any category can be corrected in one click.
-- **Notifications** — new subscriptions, charges landing in the next five days, upcoming paydays, and unusually large charges.
+- **Notifications** — new subscriptions, charges landing in the next five days, upcoming paydays, unusually large charges.
 
 ## Architecture
 
@@ -63,11 +63,7 @@ createdb walletlens
 npm run dev
 ```
 
-Open http://localhost:3000, create an account, and connect a sandbox institution for nine months of generated history. To skip signup:
-
-```bash
-curl -X POST localhost:3000/api/demo
-```
+Open http://localhost:3000, create an account, and connect a sandbox institution for nine months of generated history. To skip signup: `curl -X POST localhost:3000/api/demo`.
 
 Needs Node 20+ and PostgreSQL. The schema is created on first run — no migration step.
 
@@ -78,20 +74,14 @@ npm run build   # also typechecks
 
 ## Deploying
 
-Needs a Node server and a Postgres database. **Static hosts like GitHub Pages cannot run it** — sixteen API routes, server components that query the database, and server-set session cookies.
+Needs a Node server and a Postgres database, so static hosts like GitHub Pages can't run it.
 
-1. Create a database ([Neon](https://neon.tech) free tier). Copy the **pooled** connection string — Neon's `-pooler` host. Serverless runs many short-lived instances, and a direct connection per instance exhausts the connection limit.
+1. Create a database ([Neon](https://neon.tech) free tier) and copy the **pooled** connection string — Neon's `-pooler` host. Serverless runs many short-lived instances, and a direct connection per instance exhausts the connection limit.
 2. Import the repo at [vercel.com/new](https://vercel.com/new).
-3. Set environment variables (see `.env.example`):
-
-   | Variable | Value |
-   |---|---|
-   | `DATABASE_URL` | the pooled connection string |
-   | `AUTH_SECRET` | `openssl rand -base64 32` |
-
+3. Set `DATABASE_URL` to that string and `AUTH_SECRET` to `openssl rand -base64 32`.
 4. Redeploy — variables never apply to existing deployments.
 
-`AUTH_SECRET` is not optional in production. The app refuses to start without it, because the development fallback is a constant published in this repository and anyone could use it to forge a session for any account.
+`AUTH_SECRET` is not optional in production: the app refuses to start without it, because the development fallback is a constant published in this repository and anyone could use it to forge a session for any account.
 
 ## How detection works
 
@@ -103,22 +93,6 @@ Needs a Node server and a Postgres database. **Static hosts like GitHub Pages ca
 4. **Score** on gap tightness, amount stability (utilities vary — a 30% swing is still recurring), and occurrence count. Below 0.5 confidence is dropped.
 5. **Check it's still alive** — a "monthly" charge last seen eight months ago is dead, not upcoming.
 
-Projection is calendar-aware: a charge on the 31st lands on the last day of a short month rather than spilling over, matching what banks do.
+Projection is calendar-aware: a charge on the 31st lands on the last day of a short month rather than spilling over, matching what banks do. Detection is idempotent — re-running refreshes amounts and dates but never resurrects a subscription you ignored, and marks charges that stopped as cancelled instead of billing them forever.
 
-Detection is idempotent. Re-running refreshes amounts and dates but never resurrects a subscription you ignored, never converts a manual entry back to "detected", and marks charges that stopped as cancelled instead of billing them forever.
-
-## On the bank connection
-
-The spec called for Plaid, whose sandbox still needs API keys and a network round-trip, so this ships a local provider (`lib/mockbank.ts`) generating the same *shape* Plaid returns — institution → accounts → transactions, using Plaid's convention where **positive means money out**.
-
-The seam is `lib/connect.ts`: swapping in the real thing means replacing `generateTransactions` with `/item/public_token/exchange` + `/transactions/sync`. Nothing downstream knows the difference.
-
-## Out of scope
-
-Bill negotiation, credit scoring, and investment tracking — all need real financial partnerships or licensing, and none makes "where is my money going" any clearer.
-
-## Notes
-
-- Transaction amounts follow Plaid: **positive is money out**. This trips everyone up once.
-- Chart colors come from a palette validated for colorblind separation and contrast against both surfaces. If you add a series, don't pick a hue by eye — the light and dark steps in `app/globals.css` are chosen as a set.
-- `components/analytics.tsx` supports [GoatCounter](https://www.goatcounter.com) page views. It renders nothing unless `NEXT_PUBLIC_GOATCOUNTER_CODE` is set, so it's inert by default.
+The bank connection is a local sandbox (`lib/mockbank.ts`) generating the same *shape* Plaid returns, using Plaid's convention where **positive means money out**. The seam is `lib/connect.ts`: swapping in the real thing means replacing `generateTransactions` with `/item/public_token/exchange` + `/transactions/sync`.
