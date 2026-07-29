@@ -32,6 +32,9 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# The template documents which variables exist and holds no values, so it is
+# committed deliberately. Real .env / .env.local files stay ignored above.
+!.env.example
 
 # vercel
 .vercel
