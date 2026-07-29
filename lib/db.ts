@@ -11,6 +11,27 @@ const globalForDb = globalThis as unknown as {
   schemaHash?: string;
 };
 
+/**
+ * The localhost fallback is a development convenience. In production there is
+ * no localhost Postgres, so falling back to it turns a missing environment
+ * variable into ECONNREFUSED on every request — a generic 500 with nothing in
+ * it pointing at the cause.
+ *
+ * The misconfiguration is recorded here but NOT thrown until something actually
+ * tries to reach the database. Throwing at module load would fail `next build`
+ * while collecting page data, which is both confusing and wrong: a build does
+ * not need a live database, and pages that never query one should still
+ * prerender.
+ */
+const misconfiguration =
+  !process.env.DATABASE_URL && process.env.NODE_ENV === "production"
+    ? new Error(
+        "DATABASE_URL is not set. The app cannot fall back to a local database in " +
+          "production. Set it to your provider's POOLED connection string " +
+          "(Neon: the '-pooler' host; Supabase: port 6543).",
+      )
+    : null;
+
 const connectionString =
   process.env.DATABASE_URL ??
   `postgresql://${process.env.USER ?? "postgres"}@localhost:5432/walletlens`;
@@ -204,6 +225,10 @@ CREATE INDEX IF NOT EXISTS notif_user_idx ON notifications(user_id, read, create
 const SCHEMA_LOCK_KEY = 8_147_326_401;
 
 function ready() {
+  // Surfaced on first real database use rather than at import — see the note
+  // on `misconfiguration`.
+  if (misconfiguration) return Promise.reject(misconfiguration);
+
   const hash = String(SCHEMA.length) + ":" + SCHEMA.slice(-120);
   if (!globalForDb.schemaReady || globalForDb.schemaHash !== hash) {
     globalForDb.schemaHash = hash;
