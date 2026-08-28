@@ -6,7 +6,7 @@ import {
   Card, CardHeader, Button, Badge, Avatar, EmptyState, Modal, Input, Select, Label, cx,
 } from "./ui";
 import { IconRepeat, IconPlus, IconTrash } from "./icons";
-import { money, formatDay, relativeDay, FREQ_LABEL } from "@/lib/format";
+import { money, formatDay, relativeDay, parseDay, daysUntil, FREQ_LABEL } from "@/lib/format";
 
 export type Subscription = {
   id: number;
@@ -33,9 +33,14 @@ type Tab = "subscription" | "bill" | "ignored";
 export function SubscriptionsView({
   subscriptions,
   accounts,
+  today,
 }: {
   subscriptions: Subscription[];
   accounts: { id: number; name: string; mask: string; institution_name: string }[];
+  /** Server's date, so the "charges in N days" badge reads the same before and
+   *  after hydration. Reading the clock here instead put the server (UTC) and a
+   *  browser west of it on different days. */
+  today: string;
 }) {
   const router = useRouter();
   const [tab, setTab] = React.useState<Tab>("subscription");
@@ -48,15 +53,14 @@ export function SubscriptionsView({
 
   const [sort, setSort] = React.useState<"cost" | "next">("cost");
 
+  // Plain sort rather than useMemo: `base` is derived from .filter() above and
+  // so is a new array on every render, which meant the memo recomputed every
+  // time anyway while implying it did not. These lists are a handful of rows.
   const base = tab === "subscription" ? subs : tab === "bill" ? bills : ignored;
-  const rows = React.useMemo(
-    () =>
-      [...base].sort((a, b) =>
-        sort === "next"
-          ? a.next_date.localeCompare(b.next_date) || b.annual_cost - a.annual_cost
-          : b.annual_cost - a.annual_cost,
-      ),
-    [base, sort],
+  const rows = [...base].sort((a, b) =>
+    sort === "next"
+      ? a.next_date.localeCompare(b.next_date) || b.annual_cost - a.annual_cost
+      : b.annual_cost - a.annual_cost,
   );
 
   const monthly = (list: Subscription[]) =>
@@ -181,7 +185,7 @@ export function SubscriptionsView({
             />
           ) : (
             rows.map((s) => (
-              <SubscriptionRow key={s.id} sub={s} onChanged={() => router.refresh()} />
+              <SubscriptionRow key={s.id} sub={s} today={today} onChanged={() => router.refresh()} />
             ))
           )}
         </div>
@@ -225,7 +229,15 @@ function SummaryTile({
   );
 }
 
-function SubscriptionRow({ sub, onChanged }: { sub: Subscription; onChanged: () => void }) {
+function SubscriptionRow({
+  sub,
+  today,
+  onChanged,
+}: {
+  sub: Subscription;
+  today: string;
+  onChanged: () => void;
+}) {
   const [busy, setBusy] = React.useState(false);
   const ignored = sub.status !== "active";
 
@@ -253,7 +265,7 @@ function SubscriptionRow({ sub, onChanged }: { sub: Subscription; onChanged: () 
     }
   }
 
-  const soon = !ignored && Date.parse(sub.next_date) - Date.now() < 5 * 86_400_000;
+  const soon = !ignored && daysUntil(sub.next_date, today) <= 5;
 
   return (
     <div className={cx("flex flex-wrap items-center gap-3 px-5 py-4", ignored && "opacity-60")}>
@@ -263,7 +275,9 @@ function SubscriptionRow({ sub, onChanged }: { sub: Subscription; onChanged: () 
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-[14px] font-medium">{sub.merchant_name}</p>
           {sub.source === "manual" ? <Badge>Added by you</Badge> : null}
-          {soon ? <Badge tone="warning">{relativeDay(sub.next_date)}</Badge> : null}
+          {soon ? (
+            <Badge tone="warning">{relativeDay(sub.next_date, parseDay(today))}</Badge>
+          ) : null}
         </div>
         <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
           {FREQ_LABEL[sub.frequency] ?? sub.frequency} · {sub.category}

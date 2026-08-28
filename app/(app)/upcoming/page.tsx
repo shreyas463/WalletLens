@@ -1,7 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { upcoming, summary } from "@/lib/insights";
-import { money, formatDay, relativeDay, parseDay, FREQ_LABEL } from "@/lib/format";
+import { money, formatDay, relativeDay, parseDay, todayIso, FREQ_LABEL } from "@/lib/format";
 import { Card, CardHeader, Badge, Avatar, EmptyState } from "@/components/ui";
 import { UpcomingSparkline } from "@/components/charts";
 import { ConnectPrompt } from "@/components/connect-prompt";
@@ -57,7 +57,10 @@ export default async function UpcomingPage() {
 
       <Card>
         <CardHeader title="Next 30 days" subtitle="Every scheduled charge and deposit" />
-        <UpcomingSparkline items={items} />
+        {/* The window start comes from here, not from the chart's own clock:
+            it renders on the server and hydrates on the client, and the two
+            need to agree on which day the calendar begins. */}
+        <UpcomingSparkline items={items} start={todayIso()} />
       </Card>
 
       <Card>

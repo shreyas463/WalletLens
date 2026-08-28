@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/auth";
 import { query } from "@/lib/db";
+import { todayIso } from "@/lib/format";
 import { SubscriptionsView, type Subscription } from "@/components/subscriptions-view";
 import { ConnectPrompt } from "@/components/connect-prompt";
 
@@ -38,5 +39,7 @@ export default async function SubscriptionsPage() {
 
   if (accounts.length === 0 && subscriptions.length === 0) return <ConnectPrompt />;
 
-  return <SubscriptionsView subscriptions={subscriptions} accounts={accounts} />;
+  return (
+    <SubscriptionsView subscriptions={subscriptions} accounts={accounts} today={todayIso()} />
+  );
 }

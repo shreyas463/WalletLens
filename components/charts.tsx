@@ -248,19 +248,36 @@ export function CategoryBars({
 
 // -------------------------------------------------------- 30-day forward view
 
-/** Money leaving (blue) and arriving (aqua) per day over the next 30 days. */
+/**
+ * Money leaving (blue) and arriving (aqua) per day over the next 30 days.
+ *
+ * `start` is supplied by the server rather than read from the clock here. This
+ * renders on the server and then hydrates on the client, and the two machines
+ * are rarely in the same timezone — deriving the day buckets from a local
+ * `new Date()` put them a day apart whenever the server's UTC date had already
+ * rolled over, which both shifted every bar and tripped a hydration mismatch.
+ * Stepping from a fixed ISO date in UTC gives both sides the same 30 keys.
+ */
 export function UpcomingSparkline({
   items,
+  start,
+  days = 30,
 }: {
   items: { date: string; amount: number; kind: string }[];
+  start: string;
+  /** Must match the `days` passed to insights.upcoming(), whose window is
+   *  today..today+days inclusive. Drawing a bar per day of that window rather
+   *  than a fixed 30 keeps the chart and the "Going out" total describing the
+   *  same period — at 30 buckets an item on the final day was summed into the
+   *  totals above but had nowhere to be drawn. */
+  days?: number;
 }) {
-  const today = new Date();
+  const [y, m, d] = start.split("-").map(Number);
   const buckets: { date: string; out: number; in: number }[] = [];
 
-  for (let i = 0; i < 30; i++) {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    buckets.push({ date: iso, out: 0, in: 0 });
+  for (let i = 0; i <= days; i++) {
+    const day = new Date(Date.UTC(y, m - 1, d + i));
+    buckets.push({ date: day.toISOString().slice(0, 10), out: 0, in: 0 });
   }
 
   for (const it of items) {
@@ -303,7 +320,7 @@ export function UpcomingSparkline({
       </div>
       <div className="mt-2 flex justify-between text-[11px] text-[var(--text-muted)]">
         <span>Today</span>
-        <span>{hasAny ? "30 days out" : "Nothing scheduled"}</span>
+        <span>{hasAny ? `${days} days out` : "Nothing scheduled"}</span>
       </div>
     </div>
   );
