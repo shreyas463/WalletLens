@@ -46,12 +46,25 @@ export function TransactionsView({
   accounts: AccountOption[];
   initialCategory?: string;
 }) {
-  const [search, setSearch] = React.useState("");
+  // One object rather than four useStates so that changing a filter and
+  // resetting the offset happen in a single update. As separate values the
+  // reset had to run from an effect, which meant a filter change fired one
+  // request at the old offset and a second at offset 0 — two round trips, and
+  // whichever resolved last won, so the stale one could land on top.
+  const [filters, setFilters] = React.useState({
+    search: "",
+    category: initialCategory ?? "",
+    accountId: "",
+    direction: "",
+  });
+  const { search, category, accountId, direction } = filters;
   const [debounced, setDebounced] = React.useState("");
-  const [category, setCategory] = React.useState(initialCategory ?? "");
-  const [accountId, setAccountId] = React.useState("");
-  const [direction, setDirection] = React.useState("");
   const [offset, setOffset] = React.useState(0);
+
+  const setFilter = React.useCallback((patch: Partial<typeof filters>) => {
+    setFilters((f) => ({ ...f, ...patch }));
+    setOffset(0);
+  }, []);
 
   const [data, setData] = React.useState<{
     transactions: Tx[];
@@ -61,15 +74,22 @@ export function TransactionsView({
   } | null>(null);
   const [loading, setLoading] = React.useState(true);
 
+  // The committed search term trails the typed one, and lands together with the
+  // offset reset so the pair is always consistent.
   React.useEffect(() => {
-    const t = setTimeout(() => setDebounced(search), 250);
+    const t = setTimeout(() => {
+      setDebounced(search);
+      setOffset(0);
+    }, 250);
     return () => clearTimeout(t);
   }, [search]);
 
-  // Any filter change starts the list over from the top.
-  React.useEffect(() => setOffset(0), [debounced, category, accountId, direction]);
+  // Responses can arrive out of order — a broad query started first may resolve
+  // after the narrow one that replaced it. Only the newest request may write.
+  const latestRequest = React.useRef(0);
 
   const load = React.useCallback(async () => {
+    const requestId = ++latestRequest.current;
     setLoading(true);
     const params = new URLSearchParams();
     if (debounced) params.set("search", debounced);
@@ -81,9 +101,11 @@ export function TransactionsView({
 
     try {
       const res = await fetch(`/api/transactions?${params}`);
-      setData(await res.json());
+      const json = await res.json();
+      if (requestId !== latestRequest.current) return;
+      setData(json);
     } finally {
-      setLoading(false);
+      if (requestId === latestRequest.current) setLoading(false);
     }
   }, [debounced, category, accountId, direction, offset]);
 
@@ -105,7 +127,7 @@ export function TransactionsView({
             </span>
             <Input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => setFilter({ search: e.target.value })}
               placeholder="Search merchants"
               className="pl-9"
               aria-label="Search transactions"
@@ -114,7 +136,7 @@ export function TransactionsView({
 
           <Select
             value={category}
-            onChange={(e) => setCategory(e.target.value)}
+            onChange={(e) => setFilter({ category: e.target.value })}
             aria-label="Filter by category"
           >
             <option value="">All categories</option>
@@ -125,7 +147,7 @@ export function TransactionsView({
 
           <Select
             value={accountId}
-            onChange={(e) => setAccountId(e.target.value)}
+            onChange={(e) => setFilter({ accountId: e.target.value })}
             aria-label="Filter by account"
           >
             <option value="">All accounts</option>
@@ -138,7 +160,7 @@ export function TransactionsView({
 
           <Select
             value={direction}
-            onChange={(e) => setDirection(e.target.value)}
+            onChange={(e) => setFilter({ direction: e.target.value })}
             aria-label="Filter by direction"
           >
             <option value="">Money in and out</option>
@@ -170,12 +192,9 @@ export function TransactionsView({
           ) : null}
           {filtersActive ? (
             <button
-              onClick={() => {
-                setSearch("");
-                setCategory("");
-                setAccountId("");
-                setDirection("");
-              }}
+              onClick={() =>
+                setFilter({ search: "", category: "", accountId: "", direction: "" })
+              }
               className="ml-auto text-[13px] font-medium text-[var(--accent)] hover:underline"
             >
               Clear filters
