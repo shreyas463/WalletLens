@@ -28,11 +28,29 @@ export function moneyShort(n: number) {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/**
+ * Today as YYYY-MM-DD in UTC.
+ *
+ * The single definition of "today" for everything that compares against stored
+ * DATE columns — detection, the forward calendar, manually added subscriptions.
+ * It was written out longhand in four places; sharing it keeps a server render
+ * and the client that hydrates it from disagreeing about which day it is, which
+ * is how the 30-day calendar ended up a day out of step with its own bars.
+ */
+export function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
 /** Parses YYYY-MM-DD as a local calendar date — `new Date(str)` treats it as UTC
  *  and can shift the day backwards west of Greenwich. */
 export function parseDay(iso: string): Date {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, (m ?? 1) - 1, d ?? 1);
+}
+
+/** Whole days from `fromIso` to `toIso`, both YYYY-MM-DD. Negative in the past. */
+export function daysUntil(toIso: string, fromIso: string): number {
+  return Math.round((parseDay(toIso).getTime() - parseDay(fromIso).getTime()) / 86_400_000);
 }
 
 export function formatDay(iso: string) {

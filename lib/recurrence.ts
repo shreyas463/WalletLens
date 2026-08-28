@@ -8,6 +8,8 @@
  * a group when both the gaps and the amounts are consistent enough.
  */
 
+import { todayIso } from "./format";
+
 export type Freq = "weekly" | "biweekly" | "monthly" | "quarterly" | "yearly";
 
 export type TxLike = {
@@ -153,7 +155,7 @@ type DetectOpts = {
 };
 
 export function detectRecurring(txs: TxLike[], opts: DetectOpts): Recurrence[] {
-  const today = opts.today ?? new Date().toISOString().slice(0, 10);
+  const today = opts.today ?? todayIso();
   const minOcc = opts.minOccurrences ?? 3;
 
   const relevant = txs.filter((t) =>

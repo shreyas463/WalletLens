@@ -12,6 +12,8 @@ import {
   moneyShort,
   parseDay,
   relativeDay,
+  daysUntil,
+  todayIso,
 } from "@/lib/format";
 
 /** Runs `fn` with the process timezone temporarily switched. Node re-reads
@@ -448,5 +450,51 @@ describe("categoryColor", () => {
     // "rent" is not in the ordered list, so it is hashed rather than slot 1.
     expect(categoryColor("rent")).not.toBe(categoryColor("Rent"));
     expect(categoryColor("Rent ")).not.toBe(categoryColor("Rent"));
+  });
+});
+
+describe("todayIso", () => {
+  it("is a YYYY-MM-DD string", () => {
+    expect(todayIso()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("agrees with the UTC calendar date, whatever the process timezone", () => {
+    // The point of the helper: a server in UTC and a browser west of it must
+    // land on the same day, or a server-rendered calendar disagrees with the
+    // client that hydrates it.
+    for (const tz of ZONES) {
+      withTZ(tz, () => {
+        expect(todayIso()).toBe(new Date().toISOString().slice(0, 10));
+      });
+    }
+  });
+});
+
+describe("daysUntil", () => {
+  it("counts forwards, backwards, and the same day", () => {
+    expect(daysUntil("2026-07-28", "2026-07-28")).toBe(0);
+    expect(daysUntil("2026-07-29", "2026-07-28")).toBe(1);
+    expect(daysUntil("2026-08-02", "2026-07-28")).toBe(5);
+    expect(daysUntil("2026-07-27", "2026-07-28")).toBe(-1);
+  });
+
+  it("crosses months, years, and a leap day", () => {
+    expect(daysUntil("2026-03-01", "2026-02-28")).toBe(1);
+    expect(daysUntil("2027-01-01", "2026-12-31")).toBe(1);
+    expect(daysUntil("2028-03-01", "2028-02-28")).toBe(2); // 29 Feb exists
+    expect(daysUntil("2027-02-28", "2027-02-27")).toBe(1); // and in 2027 it does not
+  });
+
+  it("survives a DST transition in every zone", () => {
+    // Spring forward makes one local day 23 hours long; without rounding, a
+    // difference of 4.96 days would truncate to 4 and the "charges soon" badge
+    // would flicker off a day early.
+    for (const tz of ZONES) {
+      withTZ(tz, () => {
+        expect(daysUntil("2026-03-09", "2026-03-08")).toBe(1);
+        expect(daysUntil("2026-11-02", "2026-11-01")).toBe(1);
+        expect(daysUntil("2026-03-13", "2026-03-08")).toBe(5);
+      });
+    }
   });
 });

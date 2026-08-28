@@ -1,5 +1,6 @@
 import { query } from "./db";
 import { advance, type Freq } from "./recurrence";
+import { todayIso } from "./format";
 
 const SPEND_FILTER = `amount > 0 AND COALESCE(user_category, category) NOT IN ('Transfer','Credit Card Payment')`;
 
@@ -141,9 +142,8 @@ export async function upcoming(userId: number, days = 30): Promise<UpcomingItem[
     [userId],
   );
 
-  const today = new Date();
-  const startIso = today.toISOString().slice(0, 10);
-  const end = new Date(today.getTime() + days * 86_400_000).toISOString().slice(0, 10);
+  const startIso = todayIso();
+  const end = new Date(Date.parse(startIso) + days * 86_400_000).toISOString().slice(0, 10);
 
   const out: UpcomingItem[] = [];
   for (const r of rows) {

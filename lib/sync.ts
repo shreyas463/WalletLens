@@ -1,4 +1,5 @@
 import { query, transaction } from "./db";
+import { todayIso } from "./format";
 import {
   detectRecurring,
   normalizeMerchant,
@@ -35,7 +36,7 @@ export async function syncInsights(userId: number) {
     [userId],
   );
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
 
   // ---- subscriptions -------------------------------------------------
   // Rent, card payments and internal transfers are recurring but they are not

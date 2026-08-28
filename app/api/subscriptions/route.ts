@@ -1,6 +1,7 @@
 import { query, queryOne } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { advance, classifyKind, type Freq } from "@/lib/recurrence";
+import { todayIso } from "@/lib/format";
 import { ok, fail, route } from "@/lib/api";
 
 const FREQS: Freq[] = ["weekly", "biweekly", "monthly", "quarterly", "yearly"];
@@ -44,7 +45,7 @@ export const POST = route(async (req: Request) => {
   if (!Number.isFinite(amt) || amt <= 0) return fail("Enter an amount greater than zero");
   if (!FREQS.includes(frequency)) return fail(`Frequency must be one of ${FREQS.join(", ")}`);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   const next = typeof next_date === "string" && next_date ? next_date : advance(today, frequency);
 
   // account_id arrives from the request body, so it must be proven to belong to
