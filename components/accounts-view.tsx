@@ -22,9 +22,16 @@ export type Account = {
   transaction_count: number;
 };
 
-export function AccountsView({ accounts }: { accounts: Account[] }) {
+export function AccountsView({
+  accounts,
+  autoConnect = false,
+}: {
+  accounts: Account[];
+  /** Set by /accounts?connect=1, the redirect signup uses — opens Plaid Link
+   *  on arrival so a brand new account goes straight into linking a bank. */
+  autoConnect?: boolean;
+}) {
   const router = useRouter();
-  // /accounts?connect=1 lands here straight from signup.
   const [removing, setRemoving] = React.useState<{ itemId: number; name: string } | null>(null);
   const [busy, setBusy] = React.useState(false);
 
@@ -152,7 +159,7 @@ export function AccountsView({ accounts }: { accounts: Account[] }) {
               More history means better subscription detection
             </span>
           </span>
-          <ConnectButton variant="secondary" label="Connect" />
+          <ConnectButton variant="secondary" label="Connect" autoOpen={autoConnect} />
         </div>
       </Card>
 

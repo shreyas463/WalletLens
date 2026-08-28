@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { AccountsView, type Account } from "@/components/accounts-view";
@@ -6,8 +5,15 @@ import { AccountsView, type Account } from "@/components/accounts-view";
 export const metadata = { title: "Accounts — WalletLens" };
 export const dynamic = "force-dynamic";
 
-export default async function AccountsPage() {
+export default async function AccountsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ connect?: string }>;
+}) {
   const user = await requireUser();
+  // Signup sends people here as /accounts?connect=1 so linking a bank is the
+  // next thing that happens rather than something they have to go find.
+  const { connect } = await searchParams;
 
   const accounts = await query<Account>(
     `SELECT a.id, a.name, a.type, a.subtype, a.mask,
@@ -24,9 +30,5 @@ export default async function AccountsPage() {
     [user.id],
   );
 
-  return (
-    <Suspense>
-      <AccountsView accounts={accounts} />
-    </Suspense>
-  );
+  return <AccountsView accounts={accounts} autoConnect={connect === "1"} />;
 }

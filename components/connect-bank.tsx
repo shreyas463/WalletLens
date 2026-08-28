@@ -20,9 +20,14 @@ import { Button, Spinner } from "./ui";
 export function ConnectButton({
   variant = "primary",
   label = "Connect a bank",
+  autoOpen = false,
 }: {
   variant?: "primary" | "secondary";
   label?: string;
+  /** Start the flow on mount, for the post-signup redirect that exists to put
+   *  the user straight into linking. Fires once — an exit or a failure leaves
+   *  the button for them to press again rather than reopening Link. */
+  autoOpen?: boolean;
 }) {
   const router = useRouter();
   const [linkToken, setLinkToken] = React.useState<string | null>(null);
@@ -90,6 +95,28 @@ export function ConnectButton({
       setStatus("idle");
     }
   }
+
+  // Kick the flow off once for the post-signup arrival. A ref rather than a
+  // dependency on `start`, which is a new function every render and would
+  // otherwise reopen Link on each one.
+  const autoStarted = React.useRef(false);
+  React.useEffect(() => {
+    if (!autoOpen || autoStarted.current) return;
+    autoStarted.current = true;
+
+    // Drop the ?connect=1 marker so reloading the page doesn't reopen Link.
+    // replaceState rather than router.replace: Next integrates with it and it
+    // updates the URL without a navigation, so the in-flight Link flow below
+    // is not disturbed.
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("connect")) {
+      url.searchParams.delete("connect");
+      window.history.replaceState(null, "", url.pathname + url.search);
+    }
+
+    start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoOpen]);
 
   const busy = status !== "idle";
 
