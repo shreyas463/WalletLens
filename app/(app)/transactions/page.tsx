@@ -2,6 +2,7 @@ import { requireUser } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { TransactionsView } from "@/components/transactions-view";
 import { ConnectPrompt } from "@/components/connect-prompt";
+import { plaidConfigured } from "@/lib/plaid";
 
 export const metadata = { title: "Transactions — WalletLens" };
 export const dynamic = "force-dynamic";
@@ -35,7 +36,7 @@ export default async function TransactionsPage({
     ),
   ]);
 
-  if (accounts.length === 0) return <ConnectPrompt />;
+  if (accounts.length === 0) return <ConnectPrompt configured={plaidConfigured()} />;
 
   const categories = [...new Set([...BASE_CATEGORIES, ...used.map((u) => u.category)])].sort();
 

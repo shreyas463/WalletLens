@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { AccountsView, type Account } from "@/components/accounts-view";
+import { plaidConfigured } from "@/lib/plaid";
 
 export const metadata = { title: "Accounts — WalletLens" };
 export const dynamic = "force-dynamic";
@@ -30,5 +31,11 @@ export default async function AccountsPage({
     [user.id],
   );
 
-  return <AccountsView accounts={accounts} autoConnect={connect === "1"} />;
+  return (
+    <AccountsView
+      accounts={accounts}
+      autoConnect={connect === "1"}
+      configured={plaidConfigured()}
+    />
+  );
 }

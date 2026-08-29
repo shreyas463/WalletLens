@@ -8,6 +8,7 @@ import { MonthlyTrend, CategoryBars } from "@/components/charts";
 import { Card, CardHeader, Badge, Avatar, EmptyState } from "@/components/ui";
 import { IconArrowRight, IconBank, IconTrend } from "@/components/icons";
 import { ConnectPrompt } from "@/components/connect-prompt";
+import { plaidConfigured } from "@/lib/plaid";
 
 export const metadata = { title: "Dashboard — WalletLens" };
 export const dynamic = "force-dynamic";
@@ -43,7 +44,7 @@ export default async function DashboardPage() {
     ),
   ]);
 
-  if (s.accountCount === 0) return <ConnectPrompt />;
+  if (s.accountCount === 0) return <ConnectPrompt configured={plaidConfigured()} />;
 
   const spendDelta =
     s.spentLastMonth > 0

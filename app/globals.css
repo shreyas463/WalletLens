@@ -268,6 +268,16 @@ body {
   letter-spacing: -0.03em;
 }
 
+/* Tailwind v4's preflight leaves buttons at the browser default `cursor: default`,
+   where v3 set `pointer`. Links in this app point and buttons did not, so every
+   control read as inert on hover — including the accounts page's connect row,
+   which is a button wrapping a whole card. Put the pointer back, except where
+   the control is genuinely unavailable. */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
 ::selection {
   background: var(--accent-soft);
   color: var(--text-primary);

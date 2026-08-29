@@ -5,6 +5,7 @@ import { money, formatDay, relativeDay, parseDay, todayIso, FREQ_LABEL } from "@
 import { Card, CardHeader, Badge, Avatar, EmptyState } from "@/components/ui";
 import { UpcomingSparkline } from "@/components/charts";
 import { ConnectPrompt } from "@/components/connect-prompt";
+import { plaidConfigured } from "@/lib/plaid";
 import { IconCalendar } from "@/components/icons";
 
 export const metadata = { title: "Upcoming — WalletLens" };
@@ -14,7 +15,7 @@ export default async function UpcomingPage() {
   const user = await requireUser();
   const [items, s] = await Promise.all([upcoming(user.id, 30), summary(user.id)]);
 
-  if (s.accountCount === 0) return <ConnectPrompt />;
+  if (s.accountCount === 0) return <ConnectPrompt configured={plaidConfigured()} />;
 
   const out = items.filter((i) => i.kind !== "income");
   const income = items.filter((i) => i.kind === "income");

@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardHeader, Button, Badge, Avatar, Modal, cx } from "./ui";
-import { ConnectButton } from "./connect-bank";
-import { IconPlus, IconBank } from "./icons";
+import { Card, CardHeader, Button, Badge, Avatar, Modal, Spinner, cx } from "./ui";
+import { useBankConnect, SetupNotice } from "./connect-bank";
+import { ConnectPrompt } from "./connect-prompt";
+import { IconPlus } from "./icons";
 import { money } from "@/lib/format";
 
 export type Account = {
@@ -25,11 +26,14 @@ export type Account = {
 export function AccountsView({
   accounts,
   autoConnect = false,
+  configured = true,
 }: {
   accounts: Account[];
   /** Set by /accounts?connect=1, the redirect signup uses — opens Plaid Link
    *  on arrival so a brand new account goes straight into linking a bank. */
   autoConnect?: boolean;
+  /** False when the deployment has no Plaid keys. */
+  configured?: boolean;
 }) {
   const router = useRouter();
   const [removing, setRemoving] = React.useState<{ itemId: number; name: string } | null>(null);
@@ -59,6 +63,14 @@ export function AccountsView({
     } finally {
       setBusy(false);
     }
+  }
+
+  // Nothing linked yet: the three tiles would read $0/$0/$0 and the row below
+  // would offer to connect "another" bank. Every other page shows the first-run
+  // prompt in this state, and this is where signup's ?connect=1 lands, so it
+  // carries the auto-open too.
+  if (accounts.length === 0) {
+    return <ConnectPrompt configured={configured} autoConnect={autoConnect} />;
   }
 
   return (
@@ -148,20 +160,7 @@ export function AccountsView({
         </Card>
       ))}
 
-      <Card>
-        <div className="flex items-center gap-3 px-5 py-5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
-            <IconPlus size={19} />
-          </span>
-          <span className="flex-1">
-            <span className="block text-[14px] font-medium">Connect another bank</span>
-            <span className="block text-[12px] text-[var(--text-muted)]">
-              More history means better subscription detection
-            </span>
-          </span>
-          <ConnectButton variant="secondary" label="Connect" autoOpen={autoConnect} />
-        </div>
-      </Card>
+      <ConnectAnotherRow configured={configured} autoConnect={autoConnect} />
 
       <Modal
         open={removing !== null}
@@ -181,6 +180,80 @@ export function AccountsView({
           {removing?.name}. Anything you added manually stays.
         </p>
       </Modal>
+    </div>
+  );
+}
+
+/**
+ * The "connect another bank" row.
+ *
+ * The whole row is the button. It used to be a plain div whose only live target
+ * was the Connect button on the right, which left the large tinted "+" chip
+ * looking exactly like a button but doing nothing when clicked. A row cannot
+ * contain a button and also be one, so the trailing Connect is a span that
+ * tracks the row's own hover and busy state.
+ */
+function ConnectAnotherRow({
+  configured,
+  autoConnect,
+}: {
+  configured: boolean;
+  autoConnect: boolean;
+}) {
+  const { start, error, busy, busyLabel } = useBankConnect({
+    autoOpen: autoConnect,
+    configured,
+  });
+
+  if (!configured) {
+    return (
+      <Card>
+        <div className="px-5 py-5">
+          <SetupNotice />
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={start}
+        disabled={busy}
+        className={cx(
+          "group flex w-full items-center gap-3 rounded-2xl border bg-[var(--surface-1)] px-5 py-5 text-left",
+          "shadow-[var(--shadow)] transition-colors",
+          "hover:bg-[var(--surface-2)] disabled:cursor-not-allowed disabled:opacity-70",
+        )}
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+          {busy ? <Spinner /> : <IconPlus size={19} />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-medium">Connect another bank</span>
+          <span className="block text-[12px] text-[var(--text-muted)]">
+            More history means better subscription detection
+          </span>
+        </span>
+        <span
+          className={cx(
+            "hidden h-10 shrink-0 items-center rounded-lg border px-4 text-sm font-medium sm:inline-flex",
+            "bg-[var(--surface-1)] text-[var(--text-primary)] transition-colors",
+            "group-hover:border-[var(--accent)] group-hover:text-[var(--accent-ink)]",
+          )}
+        >
+          {busy ? busyLabel : "Connect"}
+        </span>
+      </button>
+      {error ? (
+        <p
+          role="alert"
+          className="mt-2 px-1 text-[12px] leading-relaxed text-[var(--negative)]"
+        >
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { query } from "@/lib/db";
 import { todayIso } from "@/lib/format";
 import { SubscriptionsView, type Subscription } from "@/components/subscriptions-view";
 import { ConnectPrompt } from "@/components/connect-prompt";
+import { plaidConfigured } from "@/lib/plaid";
 
 export const metadata = { title: "Subscriptions — WalletLens" };
 export const dynamic = "force-dynamic";
@@ -37,7 +38,8 @@ export default async function SubscriptionsPage() {
     ),
   ]);
 
-  if (accounts.length === 0 && subscriptions.length === 0) return <ConnectPrompt />;
+  if (accounts.length === 0 && subscriptions.length === 0)
+    return <ConnectPrompt configured={plaidConfigured()} />;
 
   return (
     <SubscriptionsView subscriptions={subscriptions} accounts={accounts} today={todayIso()} />

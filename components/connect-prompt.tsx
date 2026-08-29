@@ -1,11 +1,19 @@
 "use client";
 
 import * as React from "react";
-import { ConnectButton } from "./connect-bank";
+import { ConnectButton, SetupNotice } from "./connect-bank";
 import { IconBank, IconRepeat, IconCalendar, IconTrend } from "./icons";
 
 /** First-run state: nothing to show until an account is linked. */
-export function ConnectPrompt() {
+export function ConnectPrompt({
+  configured = true,
+  autoConnect = false,
+}: {
+  /** False when the deployment has no Plaid keys — the prompt then explains the
+   *  setup step instead of offering a button that cannot work. */
+  configured?: boolean;
+  autoConnect?: boolean;
+}) {
   return (
     <div className="mx-auto max-w-2xl py-12 text-center">
       <span className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
@@ -18,9 +26,13 @@ export function ConnectPrompt() {
         in up to two years of history, depending on what your bank shares.
       </p>
 
-      <div className="mt-6 flex justify-center">
-        <ConnectButton />
-      </div>
+      {configured ? (
+        <div className="mt-6 flex justify-center">
+          <ConnectButton autoOpen={autoConnect} />
+        </div>
+      ) : (
+        <SetupNotice className="mx-auto mt-6 max-w-md" />
+      )}
 
       <div className="mt-10 grid gap-3 text-left sm:grid-cols-3">
         {[
