@@ -24,8 +24,8 @@
   --surface-0: #f4faf7;      /* page base, under the gradient */
   --surface-1: #ffffff;      /* card */
   --surface-2: #eef6f2;      /* inset / hover */
-  --border: #dcebe4;
-  --border-strong: #bcd6ca;
+  --border: #cfe2d9;
+  --border-strong: #b2cdc0;
 
   --text-primary: #10201b;
   --text-secondary: #4a5b55;
@@ -58,15 +58,23 @@
   /* Layered rather than a single blur: a hairline ring to define the edge, a
      tight shadow for contact, and a wide soft one for depth. One big blur reads
      as a drop shadow; three stacked read as a raised surface. */
-  --shadow: 0 0 0 1px rgb(16 32 27 / 0.035), 0 1px 2px rgb(16 32 27 / 0.04),
-    0 4px 12px -2px rgb(16 32 27 / 0.05), 0 16px 32px -14px rgb(16 32 27 / 0.10);
+  --shadow: 0 0 0 1px rgb(16 32 27 / 0.06), 0 1px 2px rgb(16 32 27 / 0.06),
+    0 4px 12px -2px rgb(16 32 27 / 0.08), 0 16px 32px -14px rgb(16 32 27 / 0.16);
 
   /* The signature background, at two intensities. Full strength is the hero
-     moment on marketing and auth screens. The app runs the muted one: behind a
-     dense dashboard the saturated version fights the data for attention, and
-     white cards need a quieter backdrop to read as raised. */
+     moment on marketing and auth screens, where the sweep is the subject.
+     Behind the app it cannot be: a 145deg sweep puts a different tone under
+     every card, so a white card's edge lands at ~1.1:1 in the mint corner and
+     the frosted sidebar — 75% white over that same sweep — turns near-white
+     while the content well beside it stays green, drawing a hard seam down the
+     full height of the page. So the app field is built the way dark mode's is:
+     a flat base with the brand returning as two corner glows. The brand still
+     reads, but cards sit on one consistent tone and their edges hold. */
   --page-gradient: linear-gradient(145deg, #a0eacf 0%, #cbeed6 38%, #f3e5cd 68%, #fed7b8 100%);
-  --app-gradient: linear-gradient(145deg, #dcf4ea 0%, #e9f5ec 40%, #faf1e4 72%, #fdeddd 100%);
+  --app-gradient:
+    radial-gradient(70rem 44rem at 4% -10%, rgb(160 234 207 / 0.34), transparent 58%),
+    radial-gradient(60rem 40rem at 98% 102%, rgb(254 215 184 / 0.30), transparent 60%),
+    linear-gradient(#f6fbf8, #f6fbf8);
 }
 
 /* Dark values are declared under both scopes: the media query follows the OS,

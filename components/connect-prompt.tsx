@@ -28,7 +28,7 @@ export function ConnectPrompt() {
           { Icon: IconCalendar, title: "Upcoming payments", body: "What's leaving your account over the next 30 days." },
           { Icon: IconTrend, title: "Spending trends", body: "Month over month, broken down by category." },
         ].map(({ Icon, title, body }) => (
-          <div key={title} className="rounded-xl border bg-[var(--surface-1)] p-4">
+          <div key={title} className="rounded-xl border bg-[var(--surface-1)] p-4 shadow-[var(--shadow)]">
             <Icon size={18} className="mb-2 text-[var(--text-muted)]" />
             <p className="text-[13px] font-semibold">{title}</p>
             <p className="mt-1 text-[12px] leading-relaxed text-[var(--text-muted)]">{body}</p>
